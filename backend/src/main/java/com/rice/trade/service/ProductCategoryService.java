@@ -15,21 +15,24 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductCategoryService {
 
     private final ProductCategoryMapper productCategoryMapper;
+    private final BaseDataCacheService baseDataCacheService;
 
-    public ProductCategoryService(ProductCategoryMapper productCategoryMapper) {
+    public ProductCategoryService(ProductCategoryMapper productCategoryMapper, BaseDataCacheService baseDataCacheService) {
         this.productCategoryMapper = productCategoryMapper;
+        this.baseDataCacheService = baseDataCacheService;
     }
 
     @Transactional(readOnly = true)
     public List<ProductCategoryResponse> listAll() {
-        return productCategoryMapper.listAll().stream()
+        return cachedCategories().stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<ProductTypeOption> enabledOptions() {
-        return productCategoryMapper.listEnabled().stream()
+        return cachedCategories().stream()
+                .filter(ProductCategory::isEnabled)
                 .map(category -> new ProductTypeOption(category.getCode(), category.getName()))
                 .toList();
     }
@@ -40,8 +43,11 @@ public class ProductCategoryService {
         apply(category, request);
         category.setSystemBuiltin(false);
         assertCodeAvailable(category.getCode(), null);
+        baseDataCacheService.evictProductCategories();
         productCategoryMapper.insert(category);
-        return toResponse(productCategoryMapper.findById(category.getId()));
+        ProductCategory saved = productCategoryMapper.findById(category.getId());
+        refreshCache();
+        return toResponse(saved);
     }
 
     @Transactional
@@ -50,13 +56,19 @@ public class ProductCategoryService {
         if (category == null) {
             throw new ResourceNotFoundException("商品种类不存在：" + id);
         }
+        if (category.isSystemBuiltin()) {
+            throw new BusinessException("系统默认种类不能修改");
+        }
         if (!category.getCode().equals(normalizeCode(request.code()))) {
             throw new BusinessException("商品种类编码创建后不能修改");
         }
         apply(category, request);
         assertCodeAvailable(category.getCode(), id);
+        baseDataCacheService.evictProductCategories();
         productCategoryMapper.update(category);
-        return toResponse(productCategoryMapper.findById(id));
+        ProductCategory saved = productCategoryMapper.findById(id);
+        refreshCache();
+        return toResponse(saved);
     }
 
     @Transactional
@@ -74,7 +86,9 @@ public class ProductCategoryService {
                 throw new BusinessException("系统默认种类不能删除：" + category.getName());
             }
         }
+        baseDataCacheService.evictProductCategories();
         productCategoryMapper.deleteByIds(distinctIds);
+        refreshCache();
     }
 
     @Transactional(readOnly = true)
@@ -82,7 +96,7 @@ public class ProductCategoryService {
         if (code == null || code.isBlank()) {
             return "";
         }
-        ProductCategory category = productCategoryMapper.findByCode(normalizeCode(code));
+        ProductCategory category = findCachedByCode(normalizeCode(code));
         return category == null ? code : category.getName();
     }
 
@@ -92,7 +106,7 @@ public class ProductCategoryService {
         if (normalizedCode.isBlank()) {
             throw new BusinessException("商品类型不能为空");
         }
-        ProductCategory category = productCategoryMapper.findByCode(normalizedCode);
+        ProductCategory category = findCachedByCode(normalizedCode);
         if (category == null || !category.isEnabled()) {
             throw new BusinessException("商品种类不存在或已禁用：" + normalizedCode);
         }
@@ -112,6 +126,21 @@ public class ProductCategoryService {
         if (existing != null && !existing.getId().equals(currentId)) {
             throw new BusinessException("商品种类编码已存在：" + code);
         }
+    }
+
+    private List<ProductCategory> cachedCategories() {
+        return baseDataCacheService.productCategories(productCategoryMapper::listAll);
+    }
+
+    private ProductCategory findCachedByCode(String code) {
+        return cachedCategories().stream()
+                .filter(category -> category.getCode().equals(code))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void refreshCache() {
+        baseDataCacheService.storeProductCategories(productCategoryMapper.listAll());
     }
 
     private ProductCategoryResponse toResponse(ProductCategory category) {

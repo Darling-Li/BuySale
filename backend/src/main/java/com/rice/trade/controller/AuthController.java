@@ -1,6 +1,7 @@
 package com.rice.trade.controller;
 
 import com.rice.trade.dto.AuthMeResponse;
+import com.rice.trade.security.SystemRoles;
 import com.rice.trade.security.TokenSessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -25,6 +26,6 @@ public class AuthController {
         List<String> roles = authentication.getAuthorities().stream()
                 .map(authority -> authority.getAuthority().replace("ROLE_", ""))
                 .toList();
-        return new AuthMeResponse(authentication.getName(), roles, roles.contains("ADMIN"));
+        return new AuthMeResponse(authentication.getName(), roles, roles.contains(SystemRoles.ADMIN) || roles.contains(SystemRoles.SUPER_ADMIN));
     }
 }

@@ -58,7 +58,8 @@ public class AdminDeviceFilter extends OncePerRequestFilter {
     private boolean isAdmin() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         return authentication != null && authentication.getAuthorities().stream()
-                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+                .anyMatch(authority -> SystemRoles.ROLE_ADMIN.equals(authority.getAuthority())
+                        || SystemRoles.ROLE_SUPER_ADMIN.equals(authority.getAuthority()));
     }
 
     private boolean isApiPath(HttpServletRequest request) {

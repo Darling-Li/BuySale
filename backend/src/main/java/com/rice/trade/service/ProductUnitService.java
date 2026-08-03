@@ -16,21 +16,24 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductUnitService {
 
     private final ProductUnitMapper productUnitMapper;
+    private final BaseDataCacheService baseDataCacheService;
 
-    public ProductUnitService(ProductUnitMapper productUnitMapper) {
+    public ProductUnitService(ProductUnitMapper productUnitMapper, BaseDataCacheService baseDataCacheService) {
         this.productUnitMapper = productUnitMapper;
+        this.baseDataCacheService = baseDataCacheService;
     }
 
     @Transactional(readOnly = true)
     public List<ProductUnitResponse> listAll() {
-        return productUnitMapper.listAll().stream()
+        return cachedUnits().stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<ProductUnitResponse> listEnabled() {
-        return productUnitMapper.listEnabled().stream()
+        return cachedUnits().stream()
+                .filter(ProductUnit::isEnabled)
                 .map(this::toResponse)
                 .toList();
     }
@@ -41,7 +44,7 @@ public class ProductUnitService {
         if (normalizedName.isBlank()) {
             normalizedName = "斤";
         }
-        ProductUnit unit = productUnitMapper.findByName(normalizedName);
+        ProductUnit unit = findCachedByName(normalizedName);
         if (unit == null || !unit.isEnabled()) {
             throw new BusinessException("单位不存在或已禁用：" + normalizedName);
         }
@@ -54,8 +57,11 @@ public class ProductUnitService {
         apply(unit, request);
         unit.setSystemBuiltin(false);
         assertNameAvailable(unit.getName(), null);
+        baseDataCacheService.evictProductUnits();
         productUnitMapper.insert(unit);
-        return toResponse(productUnitMapper.findById(unit.getId()));
+        ProductUnit saved = productUnitMapper.findById(unit.getId());
+        refreshCache();
+        return toResponse(saved);
     }
 
     @Transactional
@@ -69,8 +75,11 @@ public class ProductUnitService {
         }
         apply(unit, request);
         assertNameAvailable(unit.getName(), id);
+        baseDataCacheService.evictProductUnits();
         productUnitMapper.update(unit);
-        return toResponse(productUnitMapper.findById(id));
+        ProductUnit saved = productUnitMapper.findById(id);
+        refreshCache();
+        return toResponse(saved);
     }
 
     @Transactional
@@ -88,7 +97,24 @@ public class ProductUnitService {
                 throw new BusinessException("系统固定单位不能删除：" + unit.getName());
             }
         }
+        baseDataCacheService.evictProductUnits();
         productUnitMapper.deleteByIds(distinctIds);
+        refreshCache();
+    }
+
+    private List<ProductUnit> cachedUnits() {
+        return baseDataCacheService.productUnits(productUnitMapper::listAll);
+    }
+
+    private ProductUnit findCachedByName(String name) {
+        return cachedUnits().stream()
+                .filter(unit -> unit.getName().equals(name))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void refreshCache() {
+        baseDataCacheService.storeProductUnits(productUnitMapper.listAll());
     }
 
     private void apply(ProductUnit unit, ProductUnitRequest request) {

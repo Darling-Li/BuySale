@@ -1,11 +1,29 @@
 <template>
   <section class="login-panel">
-    <UiPanel class="login-card">
-      <div class="brand login-brand">
+    <div class="login-story">
+      <div class="login-story-brand">
         <div class="brand-mark">米</div>
+        <span>稻谷进销存</span>
+      </div>
+      <div>
+        <p class="login-story-kicker">粮仓账本</p>
+        <h1>每一笔粮食，<br />都有清楚的去处。</h1>
+      </div>
+      <div class="login-journey" aria-label="采购入库、库存、销售出库">
+        <span>采购入库</span>
+        <i></i>
+        <span>库存</span>
+        <i></i>
+        <span>销售出库</span>
+      </div>
+    </div>
+
+    <UiPanel class="login-card">
+      <div class="login-card-heading">
+        <span>账号登录</span>
         <div>
-          <strong>稻谷进销存</strong>
-          <span>账号登录</span>
+          <h2>进入工作台</h2>
+          <p>继续处理今天的业务</p>
         </div>
       </div>
 

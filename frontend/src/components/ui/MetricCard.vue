@@ -1,8 +1,14 @@
 <template>
-  <div class="metric-item" :class="tone">
-    <span>{{ label }}</span>
+  <article class="metric-item" :class="tone">
+    <div class="metric-head">
+      <span>{{ label }}</span>
+      <div v-if="$slots.icon" class="metric-icon">
+        <slot name="icon" />
+      </div>
+    </div>
     <strong><slot>{{ value }}</slot></strong>
-  </div>
+    <small v-if="hint">{{ hint }}</small>
+  </article>
 </template>
 
 <script setup>
@@ -16,6 +22,10 @@ defineProps({
     default: ''
   },
   tone: {
+    type: String,
+    default: ''
+  },
+  hint: {
     type: String,
     default: ''
   }

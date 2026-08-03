@@ -1,5 +1,29 @@
 <template>
   <section class="page-stack">
+    <section class="dashboard-brief">
+      <div class="dashboard-brief-copy">
+        <span class="brief-eyebrow">经营流水</span>
+        <h2>{{ scopeLabel }}</h2>
+        <p>每一笔粮食的来处与去向，都记在同一张账本里。</p>
+      </div>
+      <div class="ledger-flow" aria-label="采购入库、库存汇总、销售出库">
+        <RouterLink class="ledger-step" to="/purchases">
+          <Truck :size="20" />
+          <span>采购入库</span>
+        </RouterLink>
+        <ArrowRight class="ledger-arrow" :size="18" />
+        <RouterLink class="ledger-step" to="/inventory">
+          <Boxes :size="20" />
+          <span>库存汇总</span>
+        </RouterLink>
+        <ArrowRight class="ledger-arrow" :size="18" />
+        <RouterLink class="ledger-step" to="/sales">
+          <ShoppingBag :size="20" />
+          <span>销售出库</span>
+        </RouterLink>
+      </div>
+    </section>
+
     <UiToolbar>
       <UiField label="年份">
         <select v-model="year">
@@ -22,19 +46,33 @@
     </UiToolbar>
 
     <MetricGrid>
-      <MetricCard label="采购金额">¥{{ money(totals.purchaseAmount) }}</MetricCard>
-      <MetricCard label="销售金额" tone="success">¥{{ money(totals.saleAmount) }}</MetricCard>
-      <MetricCard label="采购重量" tone="info">{{ number(totals.purchaseWeight) }} 斤</MetricCard>
-      <MetricCard label="销售重量" tone="warning">{{ number(totals.saleWeight) }} 斤</MetricCard>
+      <MetricCard label="采购金额" hint="本年度累计" tone="grain">
+        <template #icon><WalletCards :size="18" /></template>
+        ¥{{ money(totals.purchaseAmount) }}
+      </MetricCard>
+      <MetricCard label="销售金额" hint="本年度累计" tone="success">
+        <template #icon><TrendingUp :size="18" /></template>
+        ¥{{ money(totals.saleAmount) }}
+      </MetricCard>
+      <MetricCard label="采购重量" hint="折合斤数" tone="info">
+        <template #icon><Scale :size="18" /></template>
+        {{ number(totals.purchaseWeight) }} 斤
+      </MetricCard>
+      <MetricCard label="销售重量" hint="折合斤数" tone="warning">
+        <template #icon><PackageCheck :size="18" /></template>
+        {{ number(totals.saleWeight) }} 斤
+      </MetricCard>
     </MetricGrid>
 
-    <UiPanel class="chart-panel" title="月度金额" :tag="trend?.productTypeLabel || '全部'" tag-variant="blue">
-      <div ref="amountChartRef" class="chart"></div>
-    </UiPanel>
+    <div class="dashboard-charts">
+      <UiPanel class="chart-panel amount-chart-panel" title="月度金额" :tag="productTypeLabel" tag-variant="blue">
+        <div ref="amountChartRef" class="chart"></div>
+      </UiPanel>
 
-    <UiPanel class="chart-panel" title="同比 / 环比" tag="按销售金额计算" tag-variant="amber">
-      <div ref="rateChartRef" class="chart"></div>
-    </UiPanel>
+      <UiPanel class="chart-panel" title="同比 / 环比" tag="按销售金额计算" tag-variant="amber">
+        <div ref="rateChartRef" class="chart"></div>
+      </UiPanel>
+    </div>
 
     <DataTable title="月度明细" min-width="760px">
       <thead>
@@ -66,7 +104,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
-import { RefreshCcw } from 'lucide-vue-next'
+import { ArrowRight, Boxes, PackageCheck, RefreshCcw, Scale, ShoppingBag, TrendingUp, Truck, WalletCards } from 'lucide-vue-next'
+import { RouterLink } from 'vue-router'
 import { tradeApi } from '../api/trade'
 import { useReferenceStore } from '../stores/reference'
 import { extractError, money, number, percent } from '../utils/format'
@@ -87,6 +126,11 @@ let rateChart = null
 const yearOptions = Array.from({ length: 6 }, (_, index) => currentYear - 3 + index)
 const items = computed(() => trend.value?.items || [])
 const statusText = computed(() => (loading.value ? '加载中...' : ''))
+const productTypeLabel = computed(() => {
+  if (!productType.value) return '全部品类'
+  return reference.productTypes.find((item) => item.value === productType.value)?.label || productType.value
+})
+const scopeLabel = computed(() => `${year.value} 年 · ${productTypeLabel.value}`)
 const totals = computed(() => items.value.reduce((acc, item) => {
   acc.purchaseAmount += Number(item.purchaseAmount || 0)
   acc.saleAmount += Number(item.saleAmount || 0)
@@ -128,28 +172,59 @@ function renderCharts() {
   rateChart ||= echarts.init(rateChartRef.value)
 
   amountChart.setOption({
-    color: ['#0f766e', '#d97706'],
-    tooltip: { trigger: 'axis' },
-    legend: { top: 0 },
-    grid: { top: 42, left: 56, right: 24, bottom: 36 },
-    xAxis: { type: 'category', data: months },
-    yAxis: { type: 'value', axisLabel: { formatter: '¥{value}' } },
+    color: ['#d7a12f', '#20756a'],
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: '#18332e',
+      borderWidth: 0,
+      textStyle: { color: '#ffffff' }
+    },
+    legend: { top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: '#667871' } },
+    grid: { top: 46, left: 58, right: 18, bottom: 32 },
+    xAxis: {
+      type: 'category',
+      data: months,
+      axisLine: { lineStyle: { color: '#dfe8e3' } },
+      axisTick: { show: false },
+      axisLabel: { color: '#70817b' }
+    },
+    yAxis: {
+      type: 'value',
+      axisLabel: { color: '#70817b', formatter: '¥{value}' },
+      splitLine: { lineStyle: { color: '#edf2ef', type: 'dashed' } }
+    },
     series: [
-      { name: '采购金额', type: 'bar', data: purchaseAmount, barMaxWidth: 34 },
-      { name: '销售金额', type: 'line', smooth: true, data: saleAmount }
+      { name: '采购金额', type: 'bar', data: purchaseAmount, barMaxWidth: 30, itemStyle: { borderRadius: [5, 5, 0, 0] } },
+      { name: '销售金额', type: 'line', smooth: true, data: saleAmount, symbol: 'circle', symbolSize: 7, lineStyle: { width: 3 } }
     ]
   })
 
   rateChart.setOption({
-    color: ['#2563eb', '#dc2626'],
-    tooltip: { trigger: 'axis', valueFormatter: (value) => value == null ? '-' : `${value}%` },
-    legend: { top: 0 },
-    grid: { top: 42, left: 48, right: 24, bottom: 36 },
-    xAxis: { type: 'category', data: months },
-    yAxis: { type: 'value', axisLabel: { formatter: '{value}%' } },
+    color: ['#2e6db7', '#c75f43'],
+    tooltip: {
+      trigger: 'axis',
+      valueFormatter: (value) => value == null ? '-' : `${value}%`,
+      backgroundColor: '#18332e',
+      borderWidth: 0,
+      textStyle: { color: '#ffffff' }
+    },
+    legend: { top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: '#667871' } },
+    grid: { top: 46, left: 48, right: 18, bottom: 32 },
+    xAxis: {
+      type: 'category',
+      data: months,
+      axisLine: { lineStyle: { color: '#dfe8e3' } },
+      axisTick: { show: false },
+      axisLabel: { color: '#70817b' }
+    },
+    yAxis: {
+      type: 'value',
+      axisLabel: { color: '#70817b', formatter: '{value}%' },
+      splitLine: { lineStyle: { color: '#edf2ef', type: 'dashed' } }
+    },
     series: [
-      { name: '同比', type: 'line', smooth: true, data: yoy },
-      { name: '环比', type: 'line', smooth: true, data: mom }
+      { name: '同比', type: 'line', smooth: true, data: yoy, symbolSize: 6, lineStyle: { width: 3 } },
+      { name: '环比', type: 'line', smooth: true, data: mom, symbolSize: 6, lineStyle: { width: 3 } }
     ]
   })
 }

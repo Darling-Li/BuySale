@@ -57,14 +57,15 @@ public class AdminOperationLogFilter extends OncePerRequestFilter {
 
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || authentication.getAuthorities().stream()
-                .noneMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()))) {
+                .noneMatch(authority -> SystemRoles.ROLE_ADMIN.equals(authority.getAuthority())
+                        || SystemRoles.ROLE_SUPER_ADMIN.equals(authority.getAuthority()))) {
             return;
         }
 
         try {
             AuditLog auditLog = new AuditLog();
             auditLog.setUsername(authentication.getName());
-            auditLog.setRoleName("ADMIN");
+            auditLog.setRoleName(roleName(authentication));
             auditLog.setMethod(request.getMethod());
             auditLog.setPath(limit(request.getRequestURI(), 255));
             auditLog.setActionName(limit(request.getMethod() + " " + request.getRequestURI(), 120));
@@ -77,6 +78,13 @@ public class AdminOperationLogFilter extends OncePerRequestFilter {
         } catch (RuntimeException ex) {
             log.warn("Failed to write admin audit log", ex);
         }
+    }
+
+    private String roleName(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority -> SystemRoles.ROLE_SUPER_ADMIN.equals(authority.getAuthority()))
+                ? SystemRoles.SUPER_ADMIN
+                : SystemRoles.ADMIN;
     }
 
     private boolean shouldLog(HttpServletRequest request) {

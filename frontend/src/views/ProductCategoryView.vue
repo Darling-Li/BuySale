@@ -140,7 +140,7 @@
           <td>{{ item.remark || '-' }}</td>
           <td>{{ dateTime(item.updatedAt) }}</td>
           <td v-if="auth.isAdmin">
-            <UiButton variant="ghost" @click="editCategory(item)">
+            <UiButton :disabled="item.systemBuiltin" variant="ghost" @click="editCategory(item)">
               <Pencil :size="16" />
               编辑
             </UiButton>
@@ -227,6 +227,7 @@ import { Boxes, Eye, EyeOff, Pencil, Plus, RotateCcw, Save, Tags, Trash2, Users 
 import { tradeApi } from '../api/trade'
 import { useAuthStore } from '../stores/auth'
 import { useReferenceStore } from '../stores/reference'
+import { getBrowserCache, ONE_DAY_MS, setBrowserCache } from '../utils/browserCache'
 import { dateTime, extractError, number } from '../utils/format'
 
 const FormActions = {
@@ -274,6 +275,8 @@ const userEditingId = ref(null)
 const categoryForm = ref(defaultCategoryForm())
 const unitForm = ref(defaultUnitForm())
 const userForm = ref(defaultUserForm())
+const loadedModules = new Set()
+const pendingModuleLoads = new Map()
 const currentItems = computed(() => {
   if (activeModule.value === 'categories') return categories.value
   if (activeModule.value === 'units') return units.value
@@ -293,15 +296,26 @@ function defaultUserForm() {
   return { username: '', password: '', confirmPassword: '', displayName: '', enabled: true, roleCodes: ['USER'] }
 }
 
-function switchModule(key) {
+async function switchModule(key) {
   activeModule.value = key
   closeForm()
   selectedIds.value = []
   message.value = ''
   error.value = ''
+  try {
+    await loadModule(key)
+  } catch (err) {
+    error.value = extractError(err)
+  }
 }
 
-function openCreate() {
+async function openCreate() {
+  try {
+    await loadModule(activeModule.value)
+  } catch (err) {
+    error.value = extractError(err)
+    return
+  }
   categoryEditingId.value = null
   unitEditingId.value = null
   userEditingId.value = null
@@ -326,6 +340,7 @@ function normalizeCategoryCode() {
 }
 
 function editCategory(item) {
+  if (item.systemBuiltin) return
   categoryEditingId.value = item.id
   categoryForm.value = {
     code: item.code || '',
@@ -368,42 +383,122 @@ function toggleAll(checked) {
 }
 
 async function loadCategories() {
-  categories.value = await tradeApi.productCategories()
+  categories.value = sortByOrder(await loadCachedList('categories', tradeApi.productCategories))
+  loadedModules.add('categories')
 }
 
 async function loadUnits() {
-  units.value = await tradeApi.productUnits()
+  units.value = sortByOrder(await loadCachedList('units', tradeApi.productUnits))
+  loadedModules.add('units')
 }
 
 async function loadUsers() {
-  users.value = await tradeApi.systemUsers()
+  users.value = await loadCachedList('users', tradeApi.systemUsers)
+  loadedModules.add('users')
 }
 
 async function loadRoles() {
-  roles.value = await tradeApi.systemRoles()
+  roles.value = await loadCachedList('roles', tradeApi.systemRoles)
+  loadedModules.add('roles')
+}
+
+async function loadModule(key) {
+  const requiredKeys = key === 'users' ? ['users', 'roles'] : [key]
+  if (requiredKeys.every((item) => loadedModules.has(item))) return
+  if (pendingModuleLoads.has(key)) return pendingModuleLoads.get(key)
+
+  const loading = (async () => {
+    if (key === 'categories') {
+      await loadCategories()
+    } else if (key === 'units') {
+      await loadUnits()
+    } else if (key === 'users' && auth.isAdmin) {
+      await Promise.all([loadUsers(), loadRoles()])
+    }
+  })()
+  pendingModuleLoads.set(key, loading)
+  try {
+    await loading
+  } finally {
+    pendingModuleLoads.delete(key)
+  }
+}
+
+async function loadCachedList(key, request) {
+  const cached = getBrowserCache(cacheKey(key))
+  if (Array.isArray(cached)) return cached
+
+  const data = await request()
+  setBrowserCache(cacheKey(key), data, ONE_DAY_MS)
+  return data
+}
+
+function cacheKey(key) {
+  if (key === 'users') {
+    return `base-data:users:${auth.user?.username || 'admin'}`
+  }
+  return `base-data:${key}`
+}
+
+function updateCachedList(key, target, nextItems) {
+  target.value = nextItems
+  loadedModules.add(key)
+  setBrowserCache(cacheKey(key), nextItems, ONE_DAY_MS)
+}
+
+function upsertItem(items, saved, sorter) {
+  const next = [...items]
+  const index = next.findIndex((item) => item.id === saved.id)
+  if (index >= 0) {
+    next[index] = saved
+  } else {
+    next.push(saved)
+  }
+  return sorter ? sorter(next) : next
+}
+
+function sortByOrder(items) {
+  return [...items].sort((left, right) => {
+    const order = Number(left.sortOrder || 0) - Number(right.sortOrder || 0)
+    return order || Number(left.id || 0) - Number(right.id || 0)
+  })
+}
+
+function syncProductTypeReference() {
+  reference.productTypes = categories.value
+    .filter((item) => item.enabled)
+    .map((item) => ({ value: item.code, label: item.name }))
+}
+
+function syncProductUnitReference() {
+  reference.productUnits = units.value.filter((item) => item.enabled)
 }
 
 async function submitCategory() {
   await submit(async () => {
     normalizeCategoryCode()
+    let saved
     if (categoryEditingId.value) {
-      await tradeApi.updateProductCategory(categoryEditingId.value, categoryForm.value)
+      saved = await tradeApi.updateProductCategory(categoryEditingId.value, categoryForm.value)
     } else {
-      await tradeApi.createProductCategory(categoryForm.value)
+      saved = await tradeApi.createProductCategory(categoryForm.value)
     }
-    await Promise.all([loadCategories(), reference.loadProductTypes()])
+    updateCachedList('categories', categories, upsertItem(categories.value, saved, sortByOrder))
+    syncProductTypeReference()
     message.value = '种类已保存'
   })
 }
 
 async function submitUnit() {
   await submit(async () => {
+    let saved
     if (unitEditingId.value) {
-      await tradeApi.updateProductUnit(unitEditingId.value, unitForm.value)
+      saved = await tradeApi.updateProductUnit(unitEditingId.value, unitForm.value)
     } else {
-      await tradeApi.createProductUnit(unitForm.value)
+      saved = await tradeApi.createProductUnit(unitForm.value)
     }
-    await Promise.all([loadUnits(), reference.loadProductUnits()])
+    updateCachedList('units', units, upsertItem(units.value, saved, sortByOrder))
+    syncProductUnitReference()
     message.value = '单位已保存'
   })
 }
@@ -418,12 +513,13 @@ async function submitUser() {
   }
   await submit(async () => {
     const { confirmPassword: _confirmPassword, ...payload } = userForm.value
+    let saved
     if (userEditingId.value) {
-      await tradeApi.updateSystemUser(userEditingId.value, payload)
+      saved = await tradeApi.updateSystemUser(userEditingId.value, payload)
     } else {
-      await tradeApi.createSystemUser(payload)
+      saved = await tradeApi.createSystemUser(payload)
     }
-    await loadUsers()
+    updateCachedList('users', users, upsertItem(users.value, saved))
     message.value = '用户已保存'
   })
 }
@@ -450,13 +546,15 @@ async function batchDelete() {
   try {
     if (activeModule.value === 'categories') {
       await tradeApi.deleteProductCategories(selectedIds.value)
-      await Promise.all([loadCategories(), reference.loadProductTypes()])
+      updateCachedList('categories', categories, categories.value.filter((item) => !selectedIds.value.includes(item.id)))
+      syncProductTypeReference()
     } else if (activeModule.value === 'units') {
       await tradeApi.deleteProductUnits(selectedIds.value)
-      await Promise.all([loadUnits(), reference.loadProductUnits()])
+      updateCachedList('units', units, units.value.filter((item) => !selectedIds.value.includes(item.id)))
+      syncProductUnitReference()
     } else {
       await tradeApi.deleteSystemUsers(selectedIds.value)
-      await loadUsers()
+      updateCachedList('users', users, users.value.filter((item) => !selectedIds.value.includes(item.id)))
     }
     selectedIds.value = []
     message.value = '已删除选中数据'
@@ -470,10 +568,10 @@ function roleText(roleCodes = []) {
 }
 
 onMounted(async () => {
-  const tasks = [loadCategories(), loadUnits()]
-  if (auth.isAdmin) {
-    tasks.push(loadUsers(), loadRoles())
+  try {
+    await loadModule(activeModule.value)
+  } catch (err) {
+    error.value = extractError(err)
   }
-  await Promise.all(tasks)
 })
 </script>
