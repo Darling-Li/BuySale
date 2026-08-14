@@ -3,6 +3,7 @@ package com.rice.trade.entity;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class SaleOrder {
 
@@ -10,7 +11,9 @@ public class SaleOrder {
     private String productType;
     private String productName;
     private Warehouse warehouse;
+    private String buyerType;
     private String buyerName;
+    private String buyerContactName;
     private String buyerPhone;
     private String buyerProvince;
     private String buyerCity;
@@ -27,6 +30,7 @@ public class SaleOrder {
     private String remark;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private List<SaleOrderItem> items;
 
     public Long getId() {
         return id;
@@ -60,12 +64,28 @@ public class SaleOrder {
         this.warehouse = warehouse;
     }
 
+    public String getBuyerType() {
+        return buyerType;
+    }
+
+    public void setBuyerType(String buyerType) {
+        this.buyerType = buyerType;
+    }
+
     public String getBuyerName() {
         return buyerName;
     }
 
     public void setBuyerName(String buyerName) {
         this.buyerName = buyerName;
+    }
+
+    public String getBuyerContactName() {
+        return buyerContactName;
+    }
+
+    public void setBuyerContactName(String buyerContactName) {
+        this.buyerContactName = buyerContactName;
     }
 
     public String getBuyerPhone() {
@@ -194,5 +214,13 @@ public class SaleOrder {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public List<SaleOrderItem> getItems() {
+        return items;
+    }
+
+    public void setItems(List<SaleOrderItem> items) {
+        this.items = items;
     }
 }

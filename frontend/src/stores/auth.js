@@ -10,7 +10,8 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     isAuthenticated: (state) => Boolean(state.token),
     isAdmin: (state) => Boolean(state.user?.admin),
-    roleLabel: (state) => state.user?.admin ? '管理员' : '普通角色'
+    isSuperAdmin: (state) => Boolean(state.user?.roles?.includes('SUPER_ADMIN')),
+    roleLabel: (state) => state.user?.roles?.includes('SUPER_ADMIN') ? '超级管理员' : state.user?.admin ? '管理员' : '普通角色'
   },
   actions: {
     async login(username, password) {

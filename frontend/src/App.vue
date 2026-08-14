@@ -46,7 +46,7 @@
 <script setup>
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { BarChart3, Boxes, ClipboardList, Home, LogOut, PhoneCall, ShoppingBag, Tags, Truck } from 'lucide-vue-next'
+import { BarChart3, Boxes, Building2, ClipboardList, Home, LogOut, PackageSearch, PhoneCall, ShoppingBag, Tags, Truck } from 'lucide-vue-next'
 import { useAuthStore } from './stores/auth'
 
 const route = useRoute()
@@ -73,6 +73,8 @@ const navGroups = [
     label: '设置',
     items: [
       { name: 'warehouses', to: '/warehouses', label: '仓库管理', icon: Home },
+      { name: 'customerCompanies', to: '/customer-companies', label: '客户管理', icon: Building2 },
+      { name: 'products', to: '/products', label: '货品管理', icon: PackageSearch },
       { name: 'baseData', to: '/base-data', label: '基础数据', icon: Tags },
       { name: 'auditLogs', to: '/audit-logs', label: '操作日志', icon: ClipboardList, adminOnly: true }
     ]

@@ -74,6 +74,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/audit-logs").hasAnyRole(SystemRoles.SUPER_ADMIN, SystemRoles.ADMIN)
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole(SystemRoles.SUPER_ADMIN, SystemRoles.ADMIN, SystemRoles.USER)
                         .requestMatchers(HttpMethod.POST, "/api/**").hasAnyRole(SystemRoles.SUPER_ADMIN, SystemRoles.ADMIN)
+                        .requestMatchers(HttpMethod.PUT, "/api/purchases/**", "/api/sales/**").hasRole(SystemRoles.SUPER_ADMIN)
                         .requestMatchers(HttpMethod.PUT, "/api/**").hasAnyRole(SystemRoles.SUPER_ADMIN, SystemRoles.ADMIN)
                         .requestMatchers(HttpMethod.PATCH, "/api/**").hasAnyRole(SystemRoles.SUPER_ADMIN, SystemRoles.ADMIN)
                         .requestMatchers(HttpMethod.DELETE, "/api/**").hasAnyRole(SystemRoles.SUPER_ADMIN, SystemRoles.ADMIN)

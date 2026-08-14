@@ -20,6 +20,15 @@
       <ResultMessage :error="!!error">{{ error || message }}</ResultMessage>
     </UiToolbar>
 
+    <ConfirmDialog
+      :open="deleteDialogOpen"
+      :loading="deleting"
+      :title="`确认删除${activeModuleLabel}？`"
+      :description="`将删除选中的 ${selectedIds.length} 条${activeModuleLabel}数据，此操作无法恢复。`"
+      @cancel="deleteDialogOpen = false"
+      @confirm="confirmBatchDelete"
+    />
+
     <UiPanel v-if="auth.isAdmin && formVisible && activeModule === 'categories'" as="form" class="form-panel" :title="categoryEditingId ? '编辑种类' : '新增种类'" tag="种类管理" @submit.prevent="submitCategory">
       <div class="form-grid">
         <UiField label="种类编码">
@@ -265,6 +274,8 @@ const users = ref([])
 const roles = ref([])
 const selectedIds = ref([])
 const saving = ref(false)
+const deleting = ref(false)
+const deleteDialogOpen = ref(false)
 const formVisible = ref(false)
 const passwordVisible = ref(false)
 const message = ref('')
@@ -282,6 +293,7 @@ const currentItems = computed(() => {
   if (activeModule.value === 'units') return units.value
   return users.value
 })
+const activeModuleLabel = computed(() => moduleOptions.find((item) => item.key === activeModule.value)?.label || '数据')
 const allSelected = computed(() => currentItems.value.length > 0 && selectedIds.value.length === currentItems.value.length)
 
 function defaultCategoryForm() {
@@ -540,7 +552,15 @@ async function submit(action) {
 
 async function batchDelete() {
   if (selectedIds.value.length === 0) return
-  if (!window.confirm(`确认删除选中的 ${selectedIds.value.length} 条数据？`)) return
+  deleteDialogOpen.value = true
+}
+
+async function confirmBatchDelete() {
+  if (selectedIds.value.length === 0) {
+    deleteDialogOpen.value = false
+    return
+  }
+  deleting.value = true
   error.value = ''
   message.value = ''
   try {
@@ -557,9 +577,12 @@ async function batchDelete() {
       updateCachedList('users', users, users.value.filter((item) => !selectedIds.value.includes(item.id)))
     }
     selectedIds.value = []
+    deleteDialogOpen.value = false
     message.value = '已删除选中数据'
   } catch (err) {
     error.value = extractError(err)
+  } finally {
+    deleting.value = false
   }
 }
 

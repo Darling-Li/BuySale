@@ -10,6 +10,8 @@ import com.rice.trade.mapper.ProductCategoryMapper;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class ProductCategoryService {
@@ -43,10 +45,9 @@ public class ProductCategoryService {
         apply(category, request);
         category.setSystemBuiltin(false);
         assertCodeAvailable(category.getCode(), null);
-        baseDataCacheService.evictProductCategories();
+        evictCacheAfterTransaction();
         productCategoryMapper.insert(category);
         ProductCategory saved = productCategoryMapper.findById(category.getId());
-        refreshCache();
         return toResponse(saved);
     }
 
@@ -64,10 +65,9 @@ public class ProductCategoryService {
         }
         apply(category, request);
         assertCodeAvailable(category.getCode(), id);
-        baseDataCacheService.evictProductCategories();
+        evictCacheAfterTransaction();
         productCategoryMapper.update(category);
         ProductCategory saved = productCategoryMapper.findById(id);
-        refreshCache();
         return toResponse(saved);
     }
 
@@ -86,9 +86,8 @@ public class ProductCategoryService {
                 throw new BusinessException("系统默认种类不能删除：" + category.getName());
             }
         }
-        baseDataCacheService.evictProductCategories();
+        evictCacheAfterTransaction();
         productCategoryMapper.deleteByIds(distinctIds);
-        refreshCache();
     }
 
     @Transactional(readOnly = true)
@@ -139,8 +138,17 @@ public class ProductCategoryService {
                 .orElse(null);
     }
 
-    private void refreshCache() {
-        baseDataCacheService.storeProductCategories(productCategoryMapper.listAll());
+    private void evictCacheAfterTransaction() {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            baseDataCacheService.evictProductCategories();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                baseDataCacheService.evictProductCategories();
+            }
+        });
     }
 
     private ProductCategoryResponse toResponse(ProductCategory category) {

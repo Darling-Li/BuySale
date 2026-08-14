@@ -2,10 +2,13 @@ package com.rice.trade.service;
 
 import com.rice.trade.dto.InventoryResponse;
 import com.rice.trade.entity.InventoryItem;
+import com.rice.trade.entity.InventoryTransaction;
 import com.rice.trade.entity.Warehouse;
+import com.rice.trade.enums.TransactionType;
 import com.rice.trade.exception.BusinessException;
 import com.rice.trade.exception.ResourceNotFoundException;
 import com.rice.trade.mapper.InventoryItemMapper;
+import com.rice.trade.mapper.InventoryTransactionMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -16,10 +19,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class InventoryService {
 
     private final InventoryItemMapper inventoryItemMapper;
+    private final InventoryTransactionMapper inventoryTransactionMapper;
     private final ProductCategoryService productCategoryService;
 
-    public InventoryService(InventoryItemMapper inventoryItemMapper, ProductCategoryService productCategoryService) {
+    public InventoryService(
+            InventoryItemMapper inventoryItemMapper,
+            InventoryTransactionMapper inventoryTransactionMapper,
+            ProductCategoryService productCategoryService
+    ) {
         this.inventoryItemMapper = inventoryItemMapper;
+        this.inventoryTransactionMapper = inventoryTransactionMapper;
         this.productCategoryService = productCategoryService;
     }
 
@@ -92,6 +101,50 @@ public class InventoryService {
             throw new ResourceNotFoundException("库存不存在：" + id);
         }
         return item;
+    }
+
+    @Transactional
+    public InventoryItem rebuildScope(Warehouse warehouse, String productType, String productName) {
+        String normalizedName = normalizeName(productName);
+        BigDecimal quantity = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal averageCost = BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
+        List<InventoryTransaction> ledger = inventoryTransactionMapper.findLedgerByScope(
+                warehouse.getId(), productType, normalizedName
+        );
+
+        for (InventoryTransaction transaction : ledger) {
+            BigDecimal weight = quantity(transaction.getWeightJin());
+            if (TransactionType.INBOUND.equals(transaction.getTransactionType())) {
+                BigDecimal totalCost = quantity.multiply(averageCost)
+                        .add(weight.multiply(price(transaction.getPricePerJin())));
+                quantity = quantity.add(weight).setScale(2, RoundingMode.HALF_UP);
+                averageCost = quantity.compareTo(BigDecimal.ZERO) == 0
+                        ? BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP)
+                        : totalCost.divide(quantity, 4, RoundingMode.HALF_UP);
+                continue;
+            }
+
+            if (quantity.compareTo(weight) < 0) {
+                throw new BusinessException("修改单据后会导致库存不足：" + normalizedName);
+            }
+            quantity = quantity.subtract(weight).setScale(2, RoundingMode.HALF_UP);
+            if (quantity.compareTo(BigDecimal.ZERO) == 0) {
+                averageCost = BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
+            }
+        }
+
+        InventoryItem item = inventoryItemMapper.findByScope(warehouse.getId(), productType, normalizedName);
+        if (item == null) {
+            item = createItem(warehouse, productType, normalizedName);
+            item.setQuantityJin(quantity);
+            item.setAverageCostPerJin(averageCost);
+            inventoryItemMapper.insert(item);
+            return inventoryItemMapper.findById(item.getId());
+        }
+        item.setQuantityJin(quantity);
+        item.setAverageCostPerJin(averageCost);
+        inventoryItemMapper.update(item);
+        return inventoryItemMapper.findById(item.getId());
     }
 
     public InventoryResponse toResponse(InventoryItem item) {

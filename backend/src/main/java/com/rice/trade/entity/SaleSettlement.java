@@ -7,6 +7,7 @@ public class SaleSettlement {
 
     private Long id;
     private Long saleOrderId;
+    private Long purchaseOrderId;
     private BigDecimal amount;
     private String channel;
     private LocalDateTime settledAt;
@@ -28,6 +29,14 @@ public class SaleSettlement {
 
     public void setSaleOrderId(Long saleOrderId) {
         this.saleOrderId = saleOrderId;
+    }
+
+    public Long getPurchaseOrderId() {
+        return purchaseOrderId;
+    }
+
+    public void setPurchaseOrderId(Long purchaseOrderId) {
+        this.purchaseOrderId = purchaseOrderId;
     }
 
     public BigDecimal getAmount() {

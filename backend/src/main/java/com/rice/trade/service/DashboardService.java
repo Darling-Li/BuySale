@@ -3,7 +3,9 @@ package com.rice.trade.service;
 import com.rice.trade.dto.MonthlyTrendItem;
 import com.rice.trade.dto.MonthlyTrendResponse;
 import com.rice.trade.entity.PurchaseOrder;
+import com.rice.trade.entity.PurchaseOrderItem;
 import com.rice.trade.entity.SaleOrder;
+import com.rice.trade.entity.SaleOrderItem;
 import com.rice.trade.mapper.PurchaseOrderMapper;
 import com.rice.trade.mapper.SaleOrderMapper;
 import java.math.BigDecimal;
@@ -50,14 +52,22 @@ public class DashboardService {
 
         for (PurchaseOrder purchase : purchases) {
             YearMonth month = YearMonth.from(purchase.getPurchasedAt());
-            add(purchaseWeight, month, purchase.getWeightJin());
-            add(purchaseAmount, month, purchase.getTotalAmount());
+            for (PurchaseOrderItem item : items(purchase.getItems())) {
+                if (productType == null || productType.equals(item.getProductType())) {
+                    add(purchaseWeight, month, item.getWeightJin());
+                    add(purchaseAmount, month, item.getTotalAmount());
+                }
+            }
         }
 
         for (SaleOrder sale : sales) {
             YearMonth month = YearMonth.from(sale.getSoldAt());
-            add(saleWeight, month, sale.getWeightJin());
-            add(saleAmount, month, sale.getTotalAmount());
+            for (SaleOrderItem item : items(sale.getItems())) {
+                if (productType == null || productType.equals(item.getProductType())) {
+                    add(saleWeight, month, item.getWeightJin());
+                    add(saleAmount, month, item.getTotalAmount());
+                }
+            }
         }
 
         List<MonthlyTrendItem> items = new ArrayList<>();
@@ -99,5 +109,9 @@ public class DashboardService {
         return current.subtract(base)
                 .multiply(BigDecimal.valueOf(100))
                 .divide(base, 2, RoundingMode.HALF_UP);
+    }
+
+    private <T> List<T> items(List<T> values) {
+        return values == null ? List.of() : values;
     }
 }

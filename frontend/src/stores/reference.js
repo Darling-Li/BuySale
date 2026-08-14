@@ -6,20 +6,26 @@ export const useReferenceStore = defineStore('reference', {
     productTypes: [],
     productUnits: [],
     warehouses: [],
+    customerCompanies: [],
+    products: [],
     loading: false
   }),
   actions: {
     async loadAll() {
       this.loading = true
       try {
-        const [productTypes, productUnits, warehouses] = await Promise.all([
+        const [productTypes, productUnits, warehouses, customerCompanies, products] = await Promise.all([
           tradeApi.productTypes(),
           tradeApi.referenceUnits(),
-          tradeApi.warehouses()
+          tradeApi.warehouses(),
+          tradeApi.customerCompanies(),
+          tradeApi.referenceProducts()
         ])
         this.productTypes = productTypes
         this.productUnits = productUnits
         this.warehouses = warehouses
+        this.customerCompanies = customerCompanies
+        this.products = products
       } finally {
         this.loading = false
       }
@@ -32,6 +38,12 @@ export const useReferenceStore = defineStore('reference', {
     },
     async loadWarehouses() {
       this.warehouses = await tradeApi.warehouses()
+    },
+    async loadCustomerCompanies() {
+      this.customerCompanies = await tradeApi.customerCompanies()
+    },
+    async loadProducts() {
+      this.products = await tradeApi.referenceProducts()
     }
   }
 })

@@ -10,7 +10,9 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -27,6 +29,12 @@ public class BaseDataCacheService {
     public BaseDataCacheService(StringRedisTemplate redisTemplate, ObjectMapper objectMapper) {
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void evictBaseDataOnStartup() {
+        evictProductCategories();
+        evictProductUnits();
     }
 
     public List<ProductCategory> productCategories(Supplier<List<ProductCategory>> loader) {
@@ -58,9 +66,14 @@ public class BaseDataCacheService {
         if (cached.isPresent()) {
             return cached.get();
         }
-        List<T> loaded = loader.get();
-        write(key, loaded);
-        return loaded;
+        try {
+            List<T> loaded = loader.get();
+            write(key, loaded);
+            return loaded;
+        } catch (RuntimeException ex) {
+            delete(key);
+            throw ex;
+        }
     }
 
     private <T> Optional<List<T>> read(String key, Class<T> itemClass) {

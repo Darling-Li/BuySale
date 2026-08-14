@@ -3,6 +3,7 @@ package com.rice.trade.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record PurchaseResponse(
         Long id,
@@ -25,6 +26,9 @@ public record PurchaseResponse(
         BigDecimal weightJin,
         BigDecimal pricePerJin,
         BigDecimal totalAmount,
+        BigDecimal offsetAmount,
+        BigDecimal cashPayableAmount,
+        List<PurchaseItemResponse> items,
         LocalDate purchasedAt,
         String remark,
         LocalDateTime createdAt
