@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rice.trade.mapper.PurchaseOrderItemMapper">
+
+    <select id="findByPurchaseOrderId" resultType="com.rice.trade.entity.PurchaseOrderItem">
+        select *
+        from purchase_order_items
+        where purchase_order_id = #{purchaseOrderId}
+        order by id asc
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into purchase_order_items (
+            purchase_order_id, product_type, product_name, quantity, unit_name, unit_to_jin,
+            unit_price, weight_jin, price_per_jin, total_amount, created_at, updated_at
+        )
+        values (
+            #{purchaseOrderId}, #{productType}, #{productName}, #{quantity}, #{unitName}, #{unitToJin},
+            #{unitPrice}, #{weightJin}, #{pricePerJin}, #{totalAmount}, now(), now()
+        )
+    </insert>
+
+    <delete id="deleteByPurchaseOrderId">
+        delete from purchase_order_items where purchase_order_id = #{purchaseOrderId}
+    </delete>
+
+</mapper>

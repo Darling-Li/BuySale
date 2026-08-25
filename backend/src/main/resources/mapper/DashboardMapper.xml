@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rice.trade.mapper.DashboardMapper">
+
+    <resultMap id="monthlyAggregateMap" type="com.rice.trade.dto.MonthlyAggregateRow">
+        <constructor>
+            <arg column="year_value" javaType="java.lang.Integer"/>
+            <arg column="month_value" javaType="java.lang.Integer"/>
+            <arg column="weight_jin" javaType="java.math.BigDecimal"/>
+            <arg column="amount" javaType="java.math.BigDecimal"/>
+        </constructor>
+    </resultMap>
+
+    <select id="aggregatePurchases" resultMap="monthlyAggregateMap">
+        select year(po.purchased_at) as year_value,
+               month(po.purchased_at) as month_value,
+               coalesce(sum(item.weight_jin), 0) as weight_jin,
+               coalesce(sum(item.total_amount), 0) as amount
+        from purchase_orders po
+        join purchase_order_items item on item.purchase_order_id = po.id
+        where po.purchased_at between #{startDate} and #{endDate}
+        <if test="productType != null">
+            and item.product_type = #{productType}
+        </if>
+        group by year(po.purchased_at), month(po.purchased_at)
+        order by year_value, month_value
+    </select>
+
+    <select id="aggregateSales" resultMap="monthlyAggregateMap">
+        select year(so.sold_at) as year_value,
+               month(so.sold_at) as month_value,
+               coalesce(sum(item.weight_jin), 0) as weight_jin,
+               coalesce(sum(item.total_amount), 0) as amount
+        from sale_orders so
+        join sale_order_items item on item.sale_order_id = so.id
+        where so.sold_at between #{startDate} and #{endDate}
+        <if test="productType != null">
+            and item.product_type = #{productType}
+        </if>
+        group by year(so.sold_at), month(so.sold_at)
+        order by year_value, month_value
+    </select>
+
+</mapper>

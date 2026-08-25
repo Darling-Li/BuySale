@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rice.trade.mapper.ProductUnitMapper">
+
+    <select id="listAll" resultType="com.rice.trade.entity.ProductUnit">
+        select *
+        from product_units
+        order by system_builtin desc, sort_order asc, id asc
+    </select>
+
+    <select id="listEnabled" resultType="com.rice.trade.entity.ProductUnit">
+        select *
+        from product_units
+        where enabled = true
+        order by system_builtin desc, sort_order asc, id asc
+    </select>
+
+    <select id="findById" resultType="com.rice.trade.entity.ProductUnit">
+        select * from product_units where id = #{id}
+    </select>
+
+    <select id="findByName" resultType="com.rice.trade.entity.ProductUnit">
+        select * from product_units where name = #{name}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into product_units (
+            name, unit_to_jin, system_builtin, sort_order, enabled,
+            remark, created_at, updated_at
+        )
+        values (
+            #{name}, #{unitToJin}, #{systemBuiltin}, #{sortOrder}, #{enabled},
+            #{remark}, now(), now()
+        )
+    </insert>
+
+    <update id="update">
+        update product_units
+        set name = #{name},
+            unit_to_jin = #{unitToJin},
+            sort_order = #{sortOrder},
+            enabled = #{enabled},
+            remark = #{remark},
+            updated_at = now()
+        where id = #{id}
+    </update>
+
+    <delete id="deleteByIds">
+        delete from product_units
+        where id in
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+    </delete>
+
+</mapper>

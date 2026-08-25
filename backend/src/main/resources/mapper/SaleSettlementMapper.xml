@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rice.trade.mapper.SaleSettlementMapper">
+
+    <select id="findBySaleOrderId" resultType="com.rice.trade.entity.SaleSettlement">
+        select *
+        from sale_settlements
+        where sale_order_id = #{saleOrderId}
+        order by settled_at desc, id desc
+    </select>
+
+    <select id="sumAmountBySaleOrderId" resultType="java.math.BigDecimal">
+        select coalesce(sum(amount), 0)
+        from sale_settlements
+        where sale_order_id = #{saleOrderId}
+    </select>
+
+    <select id="sumAmountByPurchaseOrderId" resultType="java.math.BigDecimal">
+        select coalesce(sum(amount), 0)
+        from sale_settlements
+        where purchase_order_id = #{purchaseOrderId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into sale_settlements (
+            sale_order_id, purchase_order_id, amount, channel, settled_at, remark, created_at, updated_at
+        )
+        values (
+            #{saleOrderId}, #{purchaseOrderId}, #{amount}, #{channel}, #{settledAt}, #{remark}, now(), now()
+        )
+    </insert>
+
+</mapper>

@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rice.trade.mapper.SaleOrderMapper">
+
+    <resultMap id="saleOrderMap" type="com.rice.trade.entity.SaleOrder" autoMapping="true">
+        <id property="id" column="id"/>
+        <association property="warehouse"
+                     column="warehouse_id"
+                     select="com.rice.trade.mapper.WarehouseMapper.findById"/>
+        <collection property="items"
+                    column="id"
+                    select="com.rice.trade.mapper.SaleOrderItemMapper.findBySaleOrderId"/>
+    </resultMap>
+
+    <sql id="searchConditions">
+        <if test="productType != null">
+            and exists (
+                select 1
+                from sale_order_items item
+                where item.sale_order_id = so.id
+                  and item.product_type = #{productType}
+            )
+        </if>
+        <if test="warehouseId != null">
+            and so.warehouse_id = #{warehouseId}
+        </if>
+        <if test="keyword != null">
+            and (
+                lower(so.buyer_name) like lower(concat('%', #{keyword}, '%'))
+                or so.buyer_phone like concat('%', #{keyword}, '%')
+                or exists (
+                    select 1
+                    from sale_order_items item
+                    where item.sale_order_id = so.id
+                      and lower(item.product_name) like lower(concat('%', #{keyword}, '%'))
+                )
+            )
+        </if>
+    </sql>
+
+    <select id="search" resultMap="saleOrderMap">
+        select so.*
+        from sale_orders so
+        <where>
+            <include refid="searchConditions"/>
+        </where>
+        order by so.sold_at desc, so.id desc
+    </select>
+
+    <select id="searchPage" resultMap="saleOrderMap">
+        select so.*
+        from sale_orders so
+        <where>
+            <include refid="searchConditions"/>
+        </where>
+        order by so.sold_at desc, so.id desc
+        limit #{size} offset #{offset}
+    </select>
+
+    <select id="countSearch" resultType="long">
+        select count(*)
+        from sale_orders so
+        <where>
+            <include refid="searchConditions"/>
+        </where>
+    </select>
+
+    <select id="findById" resultMap="saleOrderMap">
+        select * from sale_orders where id = #{id}
+    </select>
+
+    <select id="findByIdForUpdate" resultMap="saleOrderMap">
+        select * from sale_orders where id = #{id} for update
+    </select>
+
+    <select id="findByBuyerPhone" resultMap="saleOrderMap">
+        select *
+        from sale_orders
+        where buyer_phone = #{phone}
+        order by sold_at desc, id desc
+    </select>
+
+    <select id="findByBuyerPhoneAndType" resultMap="saleOrderMap">
+        select *
+        from sale_orders
+        where buyer_phone = #{phone}
+          and buyer_type = #{buyerType}
+        order by sold_at desc, id desc
+    </select>
+
+    <select id="findByBuyerName" resultMap="saleOrderMap">
+        select *
+        from sale_orders
+        where buyer_name = #{name}
+        order by sold_at desc, id desc
+    </select>
+
+    <select id="findByBuyerNameAndType" resultMap="saleOrderMap">
+        select *
+        from sale_orders
+        where buyer_name = #{name}
+          and buyer_type = #{buyerType}
+        order by sold_at desc, id desc
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into sale_orders (
+            warehouse_id, buyer_type, buyer_name, buyer_contact_name, buyer_phone,
+            buyer_province, buyer_city, buyer_county, buyer_address_detail,
+            total_amount, sold_at, remark, created_at, updated_at
+        )
+        values (
+            #{warehouse.id}, #{buyerType}, #{buyerName}, #{buyerContactName}, #{buyerPhone},
+            #{buyerProvince}, #{buyerCity}, #{buyerCounty}, #{buyerAddressDetail},
+            #{totalAmount}, #{soldAt}, #{remark}, now(), now()
+        )
+    </insert>
+
+    <update id="update">
+        update sale_orders
+        set warehouse_id = #{warehouse.id},
+            buyer_type = #{buyerType},
+            buyer_name = #{buyerName},
+            buyer_contact_name = #{buyerContactName},
+            buyer_phone = #{buyerPhone},
+            buyer_province = #{buyerProvince},
+            buyer_city = #{buyerCity},
+            buyer_county = #{buyerCounty},
+            buyer_address_detail = #{buyerAddressDetail},
+            total_amount = #{totalAmount},
+            sold_at = #{soldAt},
+            remark = #{remark},
+            updated_at = now()
+        where id = #{id}
+    </update>
+
+</mapper>

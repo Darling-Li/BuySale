@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rice.trade.mapper.PurchaseOrderMapper">
+
+    <resultMap id="purchaseOrderMap" type="com.rice.trade.entity.PurchaseOrder" autoMapping="true">
+        <id property="id" column="id"/>
+        <association property="warehouse"
+                     column="warehouse_id"
+                     select="com.rice.trade.mapper.WarehouseMapper.findById"/>
+        <collection property="items"
+                    column="id"
+                    select="com.rice.trade.mapper.PurchaseOrderItemMapper.findByPurchaseOrderId"/>
+    </resultMap>
+
+    <sql id="searchConditions">
+        <if test="productType != null">
+            and exists (
+                select 1
+                from purchase_order_items item
+                where item.purchase_order_id = po.id
+                  and item.product_type = #{productType}
+            )
+        </if>
+        <if test="warehouseId != null">
+            and po.warehouse_id = #{warehouseId}
+        </if>
+        <if test="keyword != null">
+            and (
+                lower(po.counterparty_name) like lower(concat('%', #{keyword}, '%'))
+                or po.counterparty_phone like concat('%', #{keyword}, '%')
+                or exists (
+                    select 1
+                    from purchase_order_items item
+                    where item.purchase_order_id = po.id
+                      and lower(item.product_name) like lower(concat('%', #{keyword}, '%'))
+                )
+            )
+        </if>
+    </sql>
+
+    <select id="searchPage" resultMap="purchaseOrderMap">
+        select po.*
+        from purchase_orders po
+        <where>
+            <include refid="searchConditions"/>
+        </where>
+        order by po.purchased_at desc, po.id desc
+        limit #{size} offset #{offset}
+    </select>
+
+    <select id="countSearch" resultType="long">
+        select count(*)
+        from purchase_orders po
+        <where>
+            <include refid="searchConditions"/>
+        </where>
+    </select>
+
+    <select id="findById" resultMap="purchaseOrderMap">
+        select * from purchase_orders where id = #{id}
+    </select>
+
+    <select id="findByCounterpartyPhone" resultMap="purchaseOrderMap">
+        select *
+        from purchase_orders
+        where counterparty_phone = #{phone}
+        order by purchased_at desc, id desc
+    </select>
+
+    <select id="findByCounterpartyName" resultMap="purchaseOrderMap">
+        select *
+        from purchase_orders
+        where counterparty_name = #{name}
+        order by purchased_at desc, id desc
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into purchase_orders (
+            warehouse_id, counterparty_name, counterparty_phone, counterparty_province,
+            counterparty_city, counterparty_county, counterparty_address_detail,
+            total_amount, purchased_at, remark, created_at, updated_at
+        )
+        values (
+            #{warehouse.id}, #{counterpartyName}, #{counterpartyPhone}, #{counterpartyProvince},
+            #{counterpartyCity}, #{counterpartyCounty}, #{counterpartyAddressDetail},
+            #{totalAmount}, #{purchasedAt}, #{remark}, now(), now()
+        )
+    </insert>
+
+    <update id="update">
+        update purchase_orders
+        set warehouse_id = #{warehouse.id},
+            counterparty_name = #{counterpartyName},
+            counterparty_phone = #{counterpartyPhone},
+            counterparty_province = #{counterpartyProvince},
+            counterparty_city = #{counterpartyCity},
+            counterparty_county = #{counterpartyCounty},
+            counterparty_address_detail = #{counterpartyAddressDetail},
+            total_amount = #{totalAmount},
+            purchased_at = #{purchasedAt},
+            remark = #{remark},
+            updated_at = now()
+        where id = #{id}
+    </update>
+
+</mapper>

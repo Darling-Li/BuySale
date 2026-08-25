@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rice.trade.mapper.ProductCategoryMapper">
+
+    <select id="listAll" resultType="com.rice.trade.entity.ProductCategory">
+        select * from product_categories order by sort_order asc, id asc
+    </select>
+
+    <select id="listEnabled" resultType="com.rice.trade.entity.ProductCategory">
+        select *
+        from product_categories
+        where enabled = true
+        order by sort_order asc, id asc
+    </select>
+
+    <select id="findById" resultType="com.rice.trade.entity.ProductCategory">
+        select * from product_categories where id = #{id}
+    </select>
+
+    <select id="findByCode" resultType="com.rice.trade.entity.ProductCategory">
+        select * from product_categories where code = #{code}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into product_categories (
+            code, name, system_builtin, sort_order, enabled, remark, created_at, updated_at
+        )
+        values (
+            #{code}, #{name}, #{systemBuiltin}, #{sortOrder}, #{enabled}, #{remark}, now(), now()
+        )
+    </insert>
+
+    <update id="update">
+        update product_categories
+        set code = #{code},
+            name = #{name},
+            sort_order = #{sortOrder},
+            enabled = #{enabled},
+            remark = #{remark},
+            updated_at = now()
+        where id = #{id}
+    </update>
+
+    <delete id="deleteByIds">
+        delete from product_categories
+        where id in
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+    </delete>
+
+</mapper>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rice.trade.mapper.WarehouseMapper">
+
+    <select id="findAll" resultType="com.rice.trade.entity.Warehouse">
+        select * from warehouses order by id desc
+    </select>
+
+    <select id="findById" resultType="com.rice.trade.entity.Warehouse">
+        select * from warehouses where id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into warehouses (name, address, contact_name, contact_phone, remark, created_at, updated_at)
+        values (#{name}, #{address}, #{contactName}, #{contactPhone}, #{remark}, now(), now())
+    </insert>
+
+    <update id="update">
+        update warehouses
+        set name = #{name},
+            address = #{address},
+            contact_name = #{contactName},
+            contact_phone = #{contactPhone},
+            remark = #{remark},
+            updated_at = now()
+        where id = #{id}
+    </update>
+
+</mapper>

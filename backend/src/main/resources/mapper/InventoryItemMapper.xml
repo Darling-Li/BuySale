@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rice.trade.mapper.InventoryItemMapper">
+
+    <resultMap id="inventoryItemMap" type="com.rice.trade.entity.InventoryItem" autoMapping="true">
+        <id property="id" column="id"/>
+        <association property="warehouse"
+                     column="warehouse_id"
+                     select="com.rice.trade.mapper.WarehouseMapper.findById"/>
+    </resultMap>
+
+    <select id="search" resultMap="inventoryItemMap">
+        select *
+        from inventory_items
+        <where>
+            <if test="productType != null">
+                and product_type = #{productType}
+            </if>
+            <if test="warehouseId != null">
+                and warehouse_id = #{warehouseId}
+            </if>
+            <if test="keyword != null">
+                and lower(product_name) like lower(concat('%', #{keyword}, '%'))
+            </if>
+        </where>
+        order by product_type asc, product_name asc, warehouse_id asc
+    </select>
+
+    <select id="findById" resultMap="inventoryItemMap">
+        select * from inventory_items where id = #{id}
+    </select>
+
+    <select id="findByScope" resultMap="inventoryItemMap">
+        select *
+        from inventory_items
+        where warehouse_id = #{warehouseId}
+          and product_type = #{productType}
+          and product_name = #{productName}
+    </select>
+
+    <select id="findByScopeForUpdate" resultMap="inventoryItemMap">
+        select *
+        from inventory_items
+        where warehouse_id = #{warehouseId}
+          and product_type = #{productType}
+          and product_name = #{productName}
+        for update
+    </select>
+
+    <insert id="increaseAtomic">
+        insert into inventory_items (
+            warehouse_id, product_type, product_name,
+            quantity_jin, average_cost_per_jin, created_at, updated_at
+        )
+        values (
+            #{warehouseId}, #{productType}, #{productName},
+            #{weightJin}, #{pricePerJin}, now(), now()
+        ) as incoming
+        on duplicate key update
+            average_cost_per_jin = round(
+                ((quantity_jin * average_cost_per_jin)
+                + (incoming.quantity_jin * incoming.average_cost_per_jin))
+                / (quantity_jin + incoming.quantity_jin),
+                4
+            ),
+            quantity_jin = quantity_jin + incoming.quantity_jin,
+            updated_at = now()
+    </insert>
+
+    <update id="decreaseAtomic">
+        update inventory_items
+        set quantity_jin = quantity_jin - #{weightJin},
+            updated_at = now()
+        where warehouse_id = #{warehouseId}
+          and product_type = #{productType}
+          and product_name = #{productName}
+          and quantity_jin &gt;= #{weightJin}
+    </update>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into inventory_items (
+            warehouse_id, product_type, product_name,
+            quantity_jin, average_cost_per_jin, created_at, updated_at
+        )
+        values (
+            #{warehouse.id}, #{productType}, #{productName},
+            #{quantityJin}, #{averageCostPerJin}, now(), now()
+        )
+    </insert>
+
+    <update id="update">
+        update inventory_items
+        set quantity_jin = #{quantityJin},
+            average_cost_per_jin = #{averageCostPerJin},
+            updated_at = now()
+        where id = #{id}
+    </update>
+
+</mapper>

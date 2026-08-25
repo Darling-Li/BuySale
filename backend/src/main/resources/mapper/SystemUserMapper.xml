@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rice.trade.mapper.SystemUserMapper">
+
+    <select id="findAll" resultType="com.rice.trade.entity.SystemUser">
+        select * from system_users order by id desc
+    </select>
+
+    <select id="findById" resultType="com.rice.trade.entity.SystemUser">
+        select * from system_users where id = #{id}
+    </select>
+
+    <select id="findByUsername" resultType="com.rice.trade.entity.SystemUser">
+        select * from system_users where username = #{username}
+    </select>
+
+    <select id="findRoleCodesByUserId" resultType="java.lang.String">
+        select r.code
+        from system_roles r
+        join system_user_roles ur on ur.role_id = r.id
+        where ur.user_id = #{userId}
+          and r.enabled = true
+        order by r.id
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into system_users (username, password_hash, display_name, enabled, created_at, updated_at)
+        values (#{username}, #{passwordHash}, #{displayName}, #{enabled}, now(), now())
+    </insert>
+
+    <update id="updateBasic">
+        update system_users
+        set username = #{username},
+            display_name = #{displayName},
+            enabled = #{enabled},
+            updated_at = now()
+        where id = #{id}
+    </update>
+
+    <update id="updatePassword">
+        update system_users
+        set password_hash = #{passwordHash},
+            updated_at = now()
+        where id = #{id}
+    </update>
+
+    <delete id="deleteRoles">
+        delete from system_user_roles where user_id = #{userId}
+    </delete>
+
+    <delete id="deleteRolesByUserIds">
+        delete from system_user_roles
+        where user_id in
+        <foreach collection="userIds" item="userId" open="(" close=")" separator=",">
+            #{userId}
+        </foreach>
+    </delete>
+
+    <insert id="insertRole">
+        insert into system_user_roles (user_id, role_id)
+        select #{userId}, id
+        from system_roles
+        where code = #{roleCode}
+    </insert>
+
+    <delete id="deleteByIds">
+        delete from system_users
+        where id in
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+    </delete>
+
+</mapper>

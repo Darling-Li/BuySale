@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rice.trade.mapper.ProductMapper">
+
+    <select id="search" resultType="com.rice.trade.entity.Product">
+        select *
+        from products
+        <where>
+            <if test="productType != null">
+                and product_type = #{productType}
+            </if>
+            <if test="enabledOnly">
+                and enabled = true
+            </if>
+        </where>
+        order by product_type asc, name asc, id asc
+    </select>
+
+    <select id="findById" resultType="com.rice.trade.entity.Product">
+        select * from products where id = #{id}
+    </select>
+
+    <select id="findByTypeAndName" resultType="com.rice.trade.entity.Product">
+        select *
+        from products
+        where product_type = #{productType}
+          and name = #{name}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into products (product_type, name, enabled, created_at, updated_at)
+        values (#{productType}, #{name}, #{enabled}, now(), now())
+    </insert>
+
+    <update id="update">
+        update products
+        set product_type = #{productType},
+            name = #{name},
+            enabled = #{enabled},
+            updated_at = now()
+        where id = #{id}
+    </update>
+
+    <delete id="deleteByIds">
+        delete from products
+        where id in
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+    </delete>
+
+</mapper>

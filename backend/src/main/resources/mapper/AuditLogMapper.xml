@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rice.trade.mapper.AuditLogMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into audit_logs (
+            username, role_name, method, path, action_name, request_params,
+            status_code, ip_address, user_agent, occurred_at
+        )
+        values (
+            #{username}, #{roleName}, #{method}, #{path}, #{actionName}, #{requestParams},
+            #{statusCode}, #{ipAddress}, #{userAgent}, #{occurredAt}
+        )
+    </insert>
+
+    <select id="findRecent" resultType="com.rice.trade.entity.AuditLog">
+        select *
+        from audit_logs
+        order by occurred_at desc, id desc
+        limit 200
+    </select>
+
+</mapper>

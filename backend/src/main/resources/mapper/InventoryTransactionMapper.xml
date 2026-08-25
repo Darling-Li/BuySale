@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rice.trade.mapper.InventoryTransactionMapper">
+
+    <resultMap id="ledgerTransactionMap" type="com.rice.trade.entity.InventoryTransaction">
+        <id property="id" column="id"/>
+        <result property="transactionType" column="transaction_type"/>
+        <result property="weightJin" column="weight_jin"/>
+        <result property="pricePerJin" column="price_per_jin"/>
+        <result property="occurredAt" column="occurred_at"/>
+    </resultMap>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into inventory_transactions (
+            transaction_type, business_type, business_id,
+            product_type, product_name, warehouse_id,
+            weight_jin, price_per_jin, occurred_at, remark
+        )
+        values (
+            #{transactionType}, #{businessType}, #{businessId},
+            #{productType}, #{productName}, #{warehouse.id},
+            #{weightJin}, #{pricePerJin}, #{occurredAt}, #{remark}
+        )
+    </insert>
+
+    <delete id="deleteByBusiness">
+        delete from inventory_transactions
+        where business_type = #{businessType}
+          and business_id = #{businessId}
+    </delete>
+
+    <select id="findLedgerByScopeForUpdate" resultMap="ledgerTransactionMap">
+        select id, transaction_type, weight_jin, price_per_jin, occurred_at
+        from inventory_transactions
+        where warehouse_id = #{warehouseId}
+          and product_type = #{productType}
+          and product_name = #{productName}
+        order by occurred_at asc, id asc
+        for update
+    </select>
+
+</mapper>
