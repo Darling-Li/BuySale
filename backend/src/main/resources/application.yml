@@ -25,6 +25,7 @@ spring:
       timeout: ${REDIS_TIMEOUT:2s}
 
 mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
   configuration:
     map-underscore-to-camel-case: true
 
@@ -43,7 +44,9 @@ app:
     enabled: ${APP_TOKEN_SESSION_ENABLED:true}
     key-prefix: ${APP_TOKEN_SESSION_KEY_PREFIX:rice-trade:auth:token:}
     ttl-seconds: ${APP_TOKEN_SESSION_TTL_SECONDS:1800}
-    login-header: ${APP_TOKEN_SESSION_LOGIN_HEADER:X-Login-Request}
+    cookie-name: ${APP_TOKEN_SESSION_COOKIE_NAME:rice_trade_session}
+    cookie-secure: ${APP_TOKEN_SESSION_COOKIE_SECURE:false}
+    cookie-same-site: ${APP_TOKEN_SESSION_COOKIE_SAME_SITE:Strict}
   cors:
     allowed-origins:
       - http://localhost:5173

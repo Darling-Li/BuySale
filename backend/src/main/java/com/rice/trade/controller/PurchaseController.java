@@ -3,9 +3,9 @@ package com.rice.trade.controller;
 import com.rice.trade.dto.CreatePurchaseRequest;
 import com.rice.trade.dto.PurchaseResponse;
 import com.rice.trade.dto.PurchaseCustomerProfileResponse;
+import com.rice.trade.dto.PageResponse;
 import com.rice.trade.service.PurchaseService;
 import jakarta.validation.Valid;
-import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,12 +28,14 @@ public class PurchaseController {
     }
 
     @GetMapping
-    public List<PurchaseResponse> search(
+    public PageResponse<PurchaseResponse> search(
             @RequestParam(required = false) String productType,
             @RequestParam(required = false) Long warehouseId,
-            @RequestParam(required = false) String keyword
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size
     ) {
-        return purchaseService.search(productType, warehouseId, keyword);
+        return purchaseService.search(productType, warehouseId, keyword, page, size);
     }
 
     @GetMapping("/{id}")

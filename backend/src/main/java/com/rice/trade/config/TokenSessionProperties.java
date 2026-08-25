@@ -8,7 +8,9 @@ public class TokenSessionProperties {
     private boolean enabled = true;
     private String keyPrefix = "rice-trade:auth:token:";
     private long ttlSeconds = 1800L;
-    private String loginHeader = "X-Login-Request";
+    private String cookieName = "rice_trade_session";
+    private boolean cookieSecure = false;
+    private String cookieSameSite = "Strict";
 
     public boolean isEnabled() {
         return enabled;
@@ -34,11 +36,27 @@ public class TokenSessionProperties {
         this.ttlSeconds = ttlSeconds;
     }
 
-    public String getLoginHeader() {
-        return loginHeader;
+    public String getCookieName() {
+        return cookieName;
     }
 
-    public void setLoginHeader(String loginHeader) {
-        this.loginHeader = loginHeader;
+    public void setCookieName(String cookieName) {
+        this.cookieName = cookieName;
+    }
+
+    public boolean isCookieSecure() {
+        return cookieSecure;
+    }
+
+    public void setCookieSecure(boolean cookieSecure) {
+        this.cookieSecure = cookieSecure;
+    }
+
+    public String getCookieSameSite() {
+        return cookieSameSite;
+    }
+
+    public void setCookieSameSite(String cookieSameSite) {
+        this.cookieSameSite = cookieSameSite;
     }
 }

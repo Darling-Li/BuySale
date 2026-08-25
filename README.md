@@ -52,7 +52,7 @@ mvn spring-boot:run
 
 ## 登录角色
 
-默认使用 HTTP Basic 登录，账号和角色由数据库表 `system_users`、`system_roles`、`system_user_roles` 维护。Flyway 会初始化两个默认账号：
+登录接口校验账号密码后生成随机会话令牌，令牌保存在 Redis，浏览器只接收 `HttpOnly` Cookie，不保存账号密码。账号和角色由数据库表 `system_users`、`system_roles`、`system_user_roles` 维护。Flyway 会初始化两个默认账号：
 
 ```text
 管理员：admin / admin123
@@ -100,16 +100,17 @@ redis-cli DEL rice-trade:ddos:blocked-ip:bloom
 
 这个防护只在请求到达后端后生效，生产环境仍建议搭配阿里云 Anti-DDoS、WAF、CDN、SLB 限流和安全组。
 
-### 登录 Token 缓存
+### Redis 登录会话
 
-登录成功后，后端会把当前用户 token 缓存在 Redis 中，默认有效期 30 分钟。每次访问 `/api/**` 时后端都会校验 token 是否仍在 Redis 中，不存在则返回 `401`，前端会清理登录态并跳回登录页。
+登录成功后，后端把随机会话令牌缓存在 Redis 中，默认有效期 30 分钟，并通过 `HttpOnly` Cookie 识别请求。每次有效访问都会续期；会话不存在时返回 `401`。
 
 ```bash
 APP_TOKEN_SESSION_ENABLED=true
 APP_TOKEN_SESSION_TTL_SECONDS=1800
+APP_TOKEN_SESSION_COOKIE_SECURE=true
 ```
 
-如果 Redis 中的 token 过期，需要重新登录。该机制依赖 Redis，请确保生产环境 Redis 可用。
+生产 HTTPS 环境必须开启 `APP_TOKEN_SESSION_COOKIE_SECURE`。如果 Redis 中的会话过期，需要重新登录。
 
 ### IP / 地区限制
 
@@ -170,6 +171,8 @@ APP_ADMIN_DEVICE_TOKEN_HASHES=上一步输出的64位哈希
 
 ## 核心接口
 
+- `POST /api/auth/login` 登录并创建 Redis 会话
+- `POST /api/auth/logout` 删除当前会话
 - `GET /api/reference/product-types` 商品类型
 - `GET /api/auth/me` 当前登录用户
 - `GET /api/system/roles` 管理员查询角色

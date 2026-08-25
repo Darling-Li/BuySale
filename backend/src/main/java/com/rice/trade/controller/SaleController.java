@@ -4,6 +4,7 @@ import com.rice.trade.dto.CreateSaleRequest;
 import com.rice.trade.dto.CreateSaleSettlementRequest;
 import com.rice.trade.dto.SaleResponse;
 import com.rice.trade.dto.SaleCustomerProfileResponse;
+import com.rice.trade.dto.PageResponse;
 import com.rice.trade.service.SaleService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -29,12 +30,14 @@ public class SaleController {
     }
 
     @GetMapping
-    public List<SaleResponse> search(
+    public PageResponse<SaleResponse> search(
             @RequestParam(required = false) String productType,
             @RequestParam(required = false) Long warehouseId,
-            @RequestParam(required = false) String keyword
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size
     ) {
-        return saleService.search(productType, warehouseId, keyword);
+        return saleService.search(productType, warehouseId, keyword, page, size);
     }
 
     @GetMapping("/{id}")

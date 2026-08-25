@@ -1,13 +1,9 @@
 package com.rice.trade.service;
 
+import com.rice.trade.dto.MonthlyAggregateRow;
 import com.rice.trade.dto.MonthlyTrendItem;
 import com.rice.trade.dto.MonthlyTrendResponse;
-import com.rice.trade.entity.PurchaseOrder;
-import com.rice.trade.entity.PurchaseOrderItem;
-import com.rice.trade.entity.SaleOrder;
-import com.rice.trade.entity.SaleOrderItem;
-import com.rice.trade.mapper.PurchaseOrderMapper;
-import com.rice.trade.mapper.SaleOrderMapper;
+import com.rice.trade.mapper.DashboardMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -22,52 +18,48 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DashboardService {
 
-    private final PurchaseOrderMapper purchaseOrderMapper;
-    private final SaleOrderMapper saleOrderMapper;
+    private final DashboardMapper dashboardMapper;
     private final ProductCategoryService productCategoryService;
 
     public DashboardService(
-            PurchaseOrderMapper purchaseOrderMapper,
-            SaleOrderMapper saleOrderMapper,
+            DashboardMapper dashboardMapper,
             ProductCategoryService productCategoryService
     ) {
-        this.purchaseOrderMapper = purchaseOrderMapper;
-        this.saleOrderMapper = saleOrderMapper;
+        this.dashboardMapper = dashboardMapper;
         this.productCategoryService = productCategoryService;
     }
 
     @Transactional(readOnly = true)
     public MonthlyTrendResponse monthlyTrend(int year, String productType) {
+        String normalizedProductType = productType == null || productType.isBlank()
+                ? null
+                : productCategoryService.requireEnabledCode(productType);
         LocalDate currentYearStart = LocalDate.of(year, 1, 1);
         LocalDate currentYearEnd = LocalDate.of(year, 12, 31);
         LocalDate trendStart = LocalDate.of(year - 1, 1, 1);
 
-        List<PurchaseOrder> purchases = purchaseOrderMapper.findForTrend(currentYearStart, currentYearEnd, productType);
-        List<SaleOrder> sales = saleOrderMapper.findForTrend(trendStart, currentYearEnd, productType);
+        List<MonthlyAggregateRow> purchases = dashboardMapper.aggregatePurchases(
+                currentYearStart, currentYearEnd, normalizedProductType
+        );
+        List<MonthlyAggregateRow> sales = dashboardMapper.aggregateSales(
+                trendStart, currentYearEnd, normalizedProductType
+        );
 
         Map<YearMonth, BigDecimal> purchaseWeight = new HashMap<>();
         Map<YearMonth, BigDecimal> purchaseAmount = new HashMap<>();
         Map<YearMonth, BigDecimal> saleWeight = new HashMap<>();
         Map<YearMonth, BigDecimal> saleAmount = new HashMap<>();
 
-        for (PurchaseOrder purchase : purchases) {
-            YearMonth month = YearMonth.from(purchase.getPurchasedAt());
-            for (PurchaseOrderItem item : items(purchase.getItems())) {
-                if (productType == null || productType.equals(item.getProductType())) {
-                    add(purchaseWeight, month, item.getWeightJin());
-                    add(purchaseAmount, month, item.getTotalAmount());
-                }
-            }
+        for (MonthlyAggregateRow purchase : purchases) {
+            YearMonth month = YearMonth.of(purchase.year(), purchase.month());
+            purchaseWeight.put(month, purchase.weightJin());
+            purchaseAmount.put(month, purchase.amount());
         }
 
-        for (SaleOrder sale : sales) {
-            YearMonth month = YearMonth.from(sale.getSoldAt());
-            for (SaleOrderItem item : items(sale.getItems())) {
-                if (productType == null || productType.equals(item.getProductType())) {
-                    add(saleWeight, month, item.getWeightJin());
-                    add(saleAmount, month, item.getTotalAmount());
-                }
-            }
+        for (MonthlyAggregateRow sale : sales) {
+            YearMonth month = YearMonth.of(sale.year(), sale.month());
+            saleWeight.put(month, sale.weightJin());
+            saleAmount.put(month, sale.amount());
         }
 
         List<MonthlyTrendItem> items = new ArrayList<>();
@@ -88,14 +80,10 @@ public class DashboardService {
 
         return new MonthlyTrendResponse(
                 year,
-                productType,
-                productType == null ? "全部" : productCategoryService.labelOf(productType),
+                normalizedProductType,
+                normalizedProductType == null ? "全部" : productCategoryService.labelOf(normalizedProductType),
                 items
         );
-    }
-
-    private void add(Map<YearMonth, BigDecimal> map, YearMonth key, BigDecimal value) {
-        map.merge(key, value, BigDecimal::add);
     }
 
     private BigDecimal value(Map<YearMonth, BigDecimal> map, YearMonth key) {
@@ -109,9 +97,5 @@ public class DashboardService {
         return current.subtract(base)
                 .multiply(BigDecimal.valueOf(100))
                 .divide(base, 2, RoundingMode.HALF_UP);
-    }
-
-    private <T> List<T> items(List<T> values) {
-        return values == null ? List.of() : values;
     }
 }

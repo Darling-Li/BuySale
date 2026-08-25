@@ -2,6 +2,7 @@ package com.rice.trade.service;
 
 import com.rice.trade.dto.CreatePurchaseItemRequest;
 import com.rice.trade.dto.CreatePurchaseRequest;
+import com.rice.trade.dto.PageResponse;
 import com.rice.trade.dto.PurchaseCustomerProfileResponse;
 import com.rice.trade.dto.PurchaseItemResponse;
 import com.rice.trade.dto.PurchaseResponse;
@@ -25,6 +26,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -69,8 +71,25 @@ public class PurchaseService {
     }
 
     @Transactional(readOnly = true)
-    public List<PurchaseResponse> search(String productType, Long warehouseId, String keyword) {
-        return purchaseOrderMapper.search(productType, warehouseId, cleanKeyword(keyword)).stream().map(this::toResponse).toList();
+    public PageResponse<PurchaseResponse> search(
+            String productType,
+            Long warehouseId,
+            String keyword,
+            int page,
+            int size
+    ) {
+        int normalizedPage = Math.max(1, page);
+        int normalizedSize = Math.min(100, Math.max(1, size));
+        String normalizedKeyword = cleanKeyword(keyword);
+        long total = purchaseOrderMapper.countSearch(productType, warehouseId, normalizedKeyword);
+        List<PurchaseResponse> items = total == 0 ? List.of() : purchaseOrderMapper.searchPage(
+                productType,
+                warehouseId,
+                normalizedKeyword,
+                (long) (normalizedPage - 1) * normalizedSize,
+                normalizedSize
+        ).stream().map(this::toResponse).toList();
+        return PageResponse.of(items, normalizedPage, normalizedSize, total);
     }
 
     @Transactional(readOnly = true)
@@ -105,6 +124,11 @@ public class PurchaseService {
         List<PurchaseOrderItem> items = builds.stream().map(PurchaseItemBuild::item).toList();
         BigDecimal totalAmount = items.stream().map(PurchaseOrderItem::getTotalAmount).reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
         BigDecimal originalTotalAmount = builds.stream().map(PurchaseItemBuild::originalAmount).reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+        LinkedHashSet<InventoryScope> inventoryScopes = new LinkedHashSet<>();
+        items.forEach(item -> inventoryScopes.add(
+                new InventoryScope(warehouse.getId(), item.getProductType(), item.getProductName())
+        ));
+        lockInventoryScopes(inventoryScopes);
 
         PurchaseOrder order = new PurchaseOrder();
         order.setWarehouse(warehouse);
@@ -153,6 +177,7 @@ public class PurchaseService {
         for (PurchaseOrderItem item : updatedItems) {
             affectedScopes.add(new InventoryScope(warehouse.getId(), item.getProductType(), item.getProductName()));
         }
+        lockInventoryScopes(affectedScopes);
 
         existing.setWarehouse(warehouse);
         existing.setCounterpartyName(normalizeName(request.counterpartyName()));
@@ -243,7 +268,7 @@ public class PurchaseService {
 
         BigDecimal offset = request.offsetAmount().setScale(2, RoundingMode.HALF_UP);
         if (offset.compareTo(purchase.getTotalAmount()) > 0) throw new BusinessException("抵扣金额不能超过本次采购金额");
-        List<SaleOrder> orders = ids.stream().map(saleOrderMapper::findById).toList();
+        List<SaleOrder> orders = ids.stream().sorted().map(saleOrderMapper::findByIdForUpdate).toList();
         if (orders.stream().anyMatch(order -> order == null)) throw new BusinessException("选择的销售单不存在");
         if (orders.stream().anyMatch(order -> !purchase.getCounterpartyPhone().equals(order.getBuyerPhone()))) throw new BusinessException("只能抵扣相同手机号客户的销售欠款");
 
@@ -285,6 +310,15 @@ public class PurchaseService {
         if (originalAmount.compareTo(actualAmount) == 0) return base;
         String note = "原金额：" + originalAmount.setScale(2, RoundingMode.HALF_UP).toPlainString() + "元";
         return base == null || base.isBlank() ? note : base + "；" + note;
+    }
+    private void lockInventoryScopes(LinkedHashSet<InventoryScope> scopes) {
+        scopes.stream()
+                .sorted(Comparator.comparing(InventoryScope::warehouseId)
+                        .thenComparing(InventoryScope::productType)
+                        .thenComparing(InventoryScope::productName))
+                .forEach(scope -> inventoryService.lockScope(
+                        warehouseService.requireWarehouse(scope.warehouseId()), scope.productType(), scope.productName()
+                ));
     }
     private record PurchaseItemBuild(PurchaseOrderItem item, BigDecimal originalAmount) { }
     private record InventoryScope(Long warehouseId, String productType, String productName) { }

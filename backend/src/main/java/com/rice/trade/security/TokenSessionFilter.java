@@ -1,32 +1,36 @@
 package com.rice.trade.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rice.trade.config.TokenSessionProperties;
-import com.rice.trade.dto.ApiResponse;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 public class TokenSessionFilter extends OncePerRequestFilter {
 
-    private final ObjectMapper objectMapper;
+    public static final String ADMIN_DEVICE_VERIFIED_ATTRIBUTE =
+            TokenSessionFilter.class.getName() + ".adminDeviceVerified";
+
     private final TokenSessionProperties properties;
     private final TokenSessionService tokenSessionService;
+    private final UserDetailsService userDetailsService;
 
     public TokenSessionFilter(
-            ObjectMapper objectMapper,
             TokenSessionProperties properties,
-            TokenSessionService tokenSessionService
+            TokenSessionService tokenSessionService,
+            UserDetailsService userDetailsService
     ) {
-        this.objectMapper = objectMapper;
         this.properties = properties;
         this.tokenSessionService = tokenSessionService;
+        this.userDetailsService = userDetailsService;
     }
 
     @Override
@@ -35,41 +39,40 @@ public class TokenSessionFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
-        if (!properties.isEnabled() || !isApiPath(request) || isPreflight(request) || isLoginRequest(request)) {
-            filterChain.doFilter(request, response);
-            return;
+        if (properties.isEnabled()
+                && SecurityContextHolder.getContext().getAuthentication() == null
+                && request.getRequestURI().startsWith("/api/")) {
+            authenticateFromSession(request);
         }
-
-        String authorization = request.getHeader("Authorization");
-        if (!tokenSessionService.tokenExists(authorization)) {
-            reject(response);
-            return;
-        }
-
         filterChain.doFilter(request, response);
     }
 
-    private boolean isLoginRequest(HttpServletRequest request) {
-        return "/api/auth/me".equals(request.getRequestURI())
-                && tokenSessionService.isLoginRequest(request.getHeader(properties.getLoginHeader()));
-    }
-
-    private boolean isApiPath(HttpServletRequest request) {
-        return request.getRequestURI().startsWith("/api/");
-    }
-
-    private boolean isPreflight(HttpServletRequest request) {
-        return "OPTIONS".equalsIgnoreCase(request.getMethod());
-    }
-
-    private void reject(HttpServletResponse response) throws IOException {
-        response.setStatus(HttpStatus.UNAUTHORIZED.value());
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        objectMapper.writeValue(response.getWriter(), ApiResponse.failure(
-                HttpStatus.UNAUTHORIZED.value(),
-                "登录已过期，请重新登录",
-                null
-        ));
+    private void authenticateFromSession(HttpServletRequest request) {
+        String token = tokenSessionService.readToken(request);
+        TokenSession session = tokenSessionService.findSession(token);
+        if (session == null) {
+            return;
+        }
+        UserDetails user;
+        try {
+            user = userDetailsService.loadUserByUsername(session.username());
+        } catch (UsernameNotFoundException ex) {
+            tokenSessionService.deleteSession(token);
+            return;
+        }
+        if (!tokenSessionService.credentialsMatch(session, user)
+                || !user.isEnabled() || !user.isAccountNonExpired() || !user.isAccountNonLocked()
+                || !user.isCredentialsNonExpired()) {
+            tokenSessionService.deleteSession(token);
+            return;
+        }
+        UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
+                user,
+                null,
+                user.getAuthorities()
+        );
+        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+        request.setAttribute(ADMIN_DEVICE_VERIFIED_ATTRIBUTE, session.adminDeviceVerified());
     }
 }

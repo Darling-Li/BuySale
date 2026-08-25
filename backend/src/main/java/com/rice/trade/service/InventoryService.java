@@ -50,25 +50,8 @@ public class InventoryService {
         String normalizedName = normalizeName(productName);
         BigDecimal weight = quantity(weightJin);
         BigDecimal price = price(pricePerJin);
-        InventoryItem item = inventoryItemMapper.findByScope(warehouse.getId(), productType, normalizedName);
-        if (item == null) {
-            item = createItem(warehouse, productType, normalizedName);
-            item.setQuantityJin(weight);
-            item.setAverageCostPerJin(price);
-            inventoryItemMapper.insert(item);
-            return inventoryItemMapper.findById(item.getId());
-        }
-
-        BigDecimal oldQuantity = item.getQuantityJin();
-        BigDecimal oldCost = oldQuantity.multiply(item.getAverageCostPerJin());
-        BigDecimal addedCost = weight.multiply(price);
-        BigDecimal newQuantity = oldQuantity.add(weight).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal newAverageCost = oldCost.add(addedCost).divide(newQuantity, 4, RoundingMode.HALF_UP);
-
-        item.setQuantityJin(newQuantity);
-        item.setAverageCostPerJin(newAverageCost);
-        inventoryItemMapper.update(item);
-        return inventoryItemMapper.findById(item.getId());
+        inventoryItemMapper.increaseAtomic(warehouse.getId(), productType, normalizedName, weight, price);
+        return inventoryItemMapper.findByScope(warehouse.getId(), productType, normalizedName);
     }
 
     @Transactional
@@ -80,18 +63,16 @@ public class InventoryService {
     ) {
         String normalizedName = normalizeName(productName);
         BigDecimal weight = quantity(weightJin);
-        InventoryItem item = inventoryItemMapper.findByScope(warehouse.getId(), productType, normalizedName);
+        int updated = inventoryItemMapper.decreaseAtomic(warehouse.getId(), productType, normalizedName, weight);
+        if (updated > 0) {
+            return inventoryItemMapper.findByScope(warehouse.getId(), productType, normalizedName);
+        }
+
+        InventoryItem item = inventoryItemMapper.findByScopeForUpdate(warehouse.getId(), productType, normalizedName);
         if (item == null) {
             throw new BusinessException("库存不存在，无法销售：" + normalizedName);
         }
-
-        if (item.getQuantityJin().compareTo(weight) < 0) {
-            throw new BusinessException("库存不足，当前库存 " + item.getQuantityJin() + " 斤，销售重量 " + weight + " 斤");
-        }
-
-        item.setQuantityJin(item.getQuantityJin().subtract(weight).setScale(2, RoundingMode.HALF_UP));
-        inventoryItemMapper.update(item);
-        return inventoryItemMapper.findById(item.getId());
+        throw new BusinessException("库存不足，当前库存 " + item.getQuantityJin() + " 斤，销售重量 " + weight + " 斤");
     }
 
     @Transactional(readOnly = true)
@@ -106,9 +87,10 @@ public class InventoryService {
     @Transactional
     public InventoryItem rebuildScope(Warehouse warehouse, String productType, String productName) {
         String normalizedName = normalizeName(productName);
+        InventoryItem item = inventoryItemMapper.findByScopeForUpdate(warehouse.getId(), productType, normalizedName);
         BigDecimal quantity = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         BigDecimal averageCost = BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
-        List<InventoryTransaction> ledger = inventoryTransactionMapper.findLedgerByScope(
+        List<InventoryTransaction> ledger = inventoryTransactionMapper.findLedgerByScopeForUpdate(
                 warehouse.getId(), productType, normalizedName
         );
 
@@ -133,7 +115,6 @@ public class InventoryService {
             }
         }
 
-        InventoryItem item = inventoryItemMapper.findByScope(warehouse.getId(), productType, normalizedName);
         if (item == null) {
             item = createItem(warehouse, productType, normalizedName);
             item.setQuantityJin(quantity);
@@ -145,6 +126,11 @@ public class InventoryService {
         item.setAverageCostPerJin(averageCost);
         inventoryItemMapper.update(item);
         return inventoryItemMapper.findById(item.getId());
+    }
+
+    @Transactional
+    public void lockScope(Warehouse warehouse, String productType, String productName) {
+        inventoryItemMapper.findByScopeForUpdate(warehouse.getId(), productType, normalizeName(productName));
     }
 
     public InventoryResponse toResponse(InventoryItem item) {

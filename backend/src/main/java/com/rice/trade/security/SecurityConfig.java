@@ -18,8 +18,10 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.security.config.Customizer;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
@@ -43,17 +45,17 @@ public class SecurityConfig {
             AuditLogMapper auditLogMapper,
             ObjectMapper objectMapper,
             AccessControlProperties accessControlProperties,
-            AdminDeviceProperties adminDeviceProperties,
             ApiCryptoProperties apiCryptoProperties,
             DdosProtectionProperties ddosProtectionProperties,
             TokenSessionProperties tokenSessionProperties,
             TokenSessionService tokenSessionService,
+            UserDetailsService userDetailsService,
+            AdminDeviceVerifier adminDeviceVerifier,
             StringRedisTemplate redisTemplate
     ) throws Exception {
         return http
                 .csrf(csrf -> csrf.disable())
-                .cors(Customizer.withDefaults())
-                .httpBasic(Customizer.withDefaults())
+                .cors(cors -> { })
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint((request, response, authException) -> writeError(
                                 response,
@@ -70,6 +72,8 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
                         .requestMatchers("/api/system/**").hasAnyRole(SystemRoles.SUPER_ADMIN, SystemRoles.ADMIN)
                         .requestMatchers(HttpMethod.GET, "/api/audit-logs").hasAnyRole(SystemRoles.SUPER_ADMIN, SystemRoles.ADMIN)
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole(SystemRoles.SUPER_ADMIN, SystemRoles.ADMIN, SystemRoles.USER)
@@ -83,8 +87,8 @@ public class SecurityConfig {
                 .addFilterBefore(new DdosProtectionFilter(objectMapper, ddosProtectionProperties, redisTemplate), AuthorizationFilter.class)
                 .addFilterBefore(new ClientAccessFilter(objectMapper, accessControlProperties), AuthorizationFilter.class)
                 .addFilterBefore(new ApiCryptoFilter(objectMapper, apiCryptoProperties), AuthorizationFilter.class)
-                .addFilterAfter(new AdminDeviceFilter(objectMapper, adminDeviceProperties), BasicAuthenticationFilter.class)
-                .addFilterAfter(new TokenSessionFilter(objectMapper, tokenSessionProperties, tokenSessionService), BasicAuthenticationFilter.class)
+                .addFilterBefore(new TokenSessionFilter(tokenSessionProperties, tokenSessionService, userDetailsService), BasicAuthenticationFilter.class)
+                .addFilterAfter(new AdminDeviceFilter(objectMapper, adminDeviceVerifier), TokenSessionFilter.class)
                 .addFilterAfter(new AdminOperationLogFilter(auditLogMapper, objectMapper), AuthorizationFilter.class)
                 .build();
     }
@@ -92,6 +96,11 @@ public class SecurityConfig {
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
+        return configuration.getAuthenticationManager();
     }
 
     private void writeError(

@@ -3,6 +3,7 @@ package com.rice.trade.service;
 import com.rice.trade.dto.CreateSaleItemRequest;
 import com.rice.trade.dto.CreateSaleRequest;
 import com.rice.trade.dto.CreateSaleSettlementRequest;
+import com.rice.trade.dto.PageResponse;
 import com.rice.trade.dto.SaleCustomerProfileResponse;
 import com.rice.trade.dto.SaleItemResponse;
 import com.rice.trade.dto.SaleResponse;
@@ -28,6 +29,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -60,8 +62,25 @@ public class SaleService {
     }
 
     @Transactional(readOnly = true)
-    public List<SaleResponse> search(String productType, Long warehouseId, String keyword) {
-        return saleOrderMapper.search(productType, warehouseId, cleanKeyword(keyword)).stream().map(this::toResponse).toList();
+    public PageResponse<SaleResponse> search(
+            String productType,
+            Long warehouseId,
+            String keyword,
+            int page,
+            int size
+    ) {
+        int normalizedPage = Math.max(1, page);
+        int normalizedSize = Math.min(100, Math.max(1, size));
+        String normalizedKeyword = cleanKeyword(keyword);
+        long total = saleOrderMapper.countSearch(productType, warehouseId, normalizedKeyword);
+        List<SaleResponse> items = total == 0 ? List.of() : saleOrderMapper.searchPage(
+                productType,
+                warehouseId,
+                normalizedKeyword,
+                (long) (normalizedPage - 1) * normalizedSize,
+                normalizedSize
+        ).stream().map(this::toResponse).toList();
+        return PageResponse.of(items, normalizedPage, normalizedSize, total);
     }
 
     @Transactional(readOnly = true)
@@ -105,6 +124,11 @@ public class SaleService {
         List<SaleOrderItem> items = builds.stream().map(SaleItemBuild::item).toList();
         BigDecimal totalAmount = items.stream().map(SaleOrderItem::getTotalAmount).reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
         BigDecimal originalTotalAmount = builds.stream().map(SaleItemBuild::originalAmount).reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+        LinkedHashSet<InventoryScope> inventoryScopes = new LinkedHashSet<>();
+        items.stream().filter(item -> !"OTHER".equals(item.getProductType())).forEach(item -> inventoryScopes.add(
+                new InventoryScope(warehouse.getId(), item.getProductType(), item.getProductName())
+        ));
+        lockInventoryScopes(inventoryScopes);
 
         SaleOrder order = new SaleOrder();
         order.setWarehouse(warehouse);
@@ -134,7 +158,7 @@ public class SaleService {
 
     @Transactional
     public SaleResponse update(Long id, CreateSaleRequest request) {
-        SaleOrder existing = saleOrderMapper.findById(id);
+        SaleOrder existing = saleOrderMapper.findByIdForUpdate(id);
         if (existing == null) throw new ResourceNotFoundException("销售记录不存在：" + id);
 
         Warehouse warehouse = warehouseService.requireWarehouse(request.warehouseId());
@@ -158,6 +182,7 @@ public class SaleService {
                 affectedScopes.add(new InventoryScope(warehouse.getId(), item.getProductType(), item.getProductName()));
             }
         }
+        lockInventoryScopes(affectedScopes);
 
         existing.setWarehouse(warehouse);
         existing.setBuyerType(normalizeBuyerType(request.buyerType()));
@@ -192,7 +217,7 @@ public class SaleService {
 
     @Transactional
     public SaleResponse createSettlement(Long saleOrderId, CreateSaleSettlementRequest request) {
-        SaleOrder order = saleOrderMapper.findById(saleOrderId);
+        SaleOrder order = saleOrderMapper.findByIdForUpdate(saleOrderId);
         if (order == null) throw new ResourceNotFoundException("销售记录不存在：" + saleOrderId);
         BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
         BigDecimal currentSettled = settledAmount(saleOrderId);
@@ -315,6 +340,15 @@ public class SaleService {
         if (originalAmount.compareTo(actualAmount) == 0) return base;
         String note = "原金额：" + originalAmount.setScale(2, RoundingMode.HALF_UP).toPlainString() + "元";
         return base == null || base.isBlank() ? note : base + "；" + note;
+    }
+    private void lockInventoryScopes(LinkedHashSet<InventoryScope> scopes) {
+        scopes.stream()
+                .sorted(Comparator.comparing(InventoryScope::warehouseId)
+                        .thenComparing(InventoryScope::productType)
+                        .thenComparing(InventoryScope::productName))
+                .forEach(scope -> inventoryService.lockScope(
+                        warehouseService.requireWarehouse(scope.warehouseId()), scope.productType(), scope.productName()
+                ));
     }
     private record SaleItemBuild(SaleOrderItem item, BigDecimal originalAmount) { }
     private record InventoryScope(Long warehouseId, String productType, String productName) { }
