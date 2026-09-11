@@ -3,6 +3,8 @@ package com.rice.trade.security;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rice.trade.config.TokenSessionProperties;
+import com.rice.trade.entity.SystemUser;
+import com.rice.trade.mapper.SystemUserMapper;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -28,15 +30,18 @@ public class TokenSessionService {
     private final StringRedisTemplate redisTemplate;
     private final TokenSessionProperties properties;
     private final ObjectMapper objectMapper;
+    private final SystemUserMapper systemUserMapper;
 
     public TokenSessionService(
             StringRedisTemplate redisTemplate,
             TokenSessionProperties properties,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            SystemUserMapper systemUserMapper
     ) {
         this.redisTemplate = redisTemplate;
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.systemUserMapper = systemUserMapper;
     }
 
     public String createSession(Authentication authentication, boolean adminDeviceVerified) {
@@ -46,9 +51,11 @@ public class TokenSessionService {
         byte[] random = new byte[32];
         SECURE_RANDOM.nextBytes(random);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
-        String credentialsFingerprint = authentication.getPrincipal() instanceof UserDetails user
-                ? sha256Hex(user.getPassword())
-                : null;
+        SystemUser user = systemUserMapper.findByUsername(authentication.getName());
+        if (user == null || user.getPasswordHash() == null || user.getPasswordHash().isBlank()) {
+            throw new IllegalStateException("登录用户密码凭据无效");
+        }
+        String credentialsFingerprint = sha256Hex(user.getPasswordHash());
         TokenSession session = new TokenSession(
                 authentication.getName(), credentialsFingerprint, adminDeviceVerified
         );
@@ -91,6 +98,7 @@ public class TokenSessionService {
 
     public boolean credentialsMatch(TokenSession session, UserDetails user) {
         return session.credentialsFingerprint() != null
+                && user.getPassword() != null
                 && MessageDigest.isEqual(
                 session.credentialsFingerprint().getBytes(StandardCharsets.US_ASCII),
                 sha256Hex(user.getPassword()).getBytes(StandardCharsets.US_ASCII)
