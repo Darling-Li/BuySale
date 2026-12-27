@@ -93,8 +93,14 @@ CREATE TABLE customer_companies (
     INDEX idx_customer_companies_phone (contact_phone)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE order_number_sequences (
+    number_prefix CHAR(10) PRIMARY KEY,
+    last_number SMALLINT UNSIGNED NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE purchase_orders (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    order_no CHAR(14) NOT NULL,
     warehouse_id BIGINT NOT NULL,
     counterparty_name VARCHAR(80) NOT NULL,
     counterparty_phone VARCHAR(30),
@@ -107,6 +113,7 @@ CREATE TABLE purchase_orders (
     remark VARCHAR(500),
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL,
+    UNIQUE KEY uk_purchase_order_no (order_no),
     INDEX idx_purchase_date (purchased_at),
     INDEX idx_purchase_warehouse (warehouse_id),
     INDEX idx_purchase_phone (counterparty_phone)
@@ -132,6 +139,7 @@ CREATE TABLE purchase_order_items (
 
 CREATE TABLE sale_orders (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    order_no CHAR(14) NOT NULL,
     warehouse_id BIGINT NOT NULL,
     buyer_type VARCHAR(20) NOT NULL DEFAULT 'PERSONAL',
     buyer_name VARCHAR(80) NOT NULL,
@@ -146,6 +154,7 @@ CREATE TABLE sale_orders (
     remark VARCHAR(500),
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL,
+    UNIQUE KEY uk_sale_order_no (order_no),
     INDEX idx_sale_date (sold_at),
     INDEX idx_sale_warehouse (warehouse_id),
     INDEX idx_sale_phone (buyer_phone),

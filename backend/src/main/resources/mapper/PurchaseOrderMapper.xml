@@ -28,7 +28,8 @@
         </if>
         <if test="keyword != null">
             and (
-                lower(po.counterparty_name) like lower(concat('%', #{keyword}, '%'))
+                po.order_no like concat('%', #{keyword}, '%')
+                or lower(po.counterparty_name) like lower(concat('%', #{keyword}, '%'))
                 or po.counterparty_phone like concat('%', #{keyword}, '%')
                 or exists (
                     select 1
@@ -78,12 +79,12 @@
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         insert into purchase_orders (
-            warehouse_id, counterparty_name, counterparty_phone, counterparty_province,
+            order_no, warehouse_id, counterparty_name, counterparty_phone, counterparty_province,
             counterparty_city, counterparty_county, counterparty_address_detail,
             total_amount, purchased_at, remark, created_at, updated_at
         )
         values (
-            #{warehouse.id}, #{counterpartyName}, #{counterpartyPhone}, #{counterpartyProvince},
+            #{orderNo}, #{warehouse.id}, #{counterpartyName}, #{counterpartyPhone}, #{counterpartyProvince},
             #{counterpartyCity}, #{counterpartyCounty}, #{counterpartyAddressDetail},
             #{totalAmount}, #{purchasedAt}, #{remark}, now(), now()
         )

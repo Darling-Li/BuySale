@@ -7,6 +7,7 @@ import java.util.List;
 
 public record SaleResponse(
         Long id,
+        String orderNo,
         Long warehouseId,
         String warehouseName,
         String buyerType,

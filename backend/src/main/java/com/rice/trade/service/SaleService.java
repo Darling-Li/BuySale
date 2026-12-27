@@ -41,6 +41,7 @@ public class SaleService {
     private final SaleOrderItemMapper saleOrderItemMapper;
     private final SaleSettlementMapper saleSettlementMapper;
     private final InventoryTransactionMapper inventoryTransactionMapper;
+    private final OrderNumberService orderNumberService;
     private final WarehouseService warehouseService;
     private final InventoryService inventoryService;
     private final ProductCategoryService productCategoryService;
@@ -48,11 +49,24 @@ public class SaleService {
     private final ProductUnitService productUnitService;
     private final PurchaseOrderMapper purchaseOrderMapper;
 
-    public SaleService(SaleOrderMapper saleOrderMapper, SaleOrderItemMapper saleOrderItemMapper, SaleSettlementMapper saleSettlementMapper, InventoryTransactionMapper inventoryTransactionMapper, WarehouseService warehouseService, InventoryService inventoryService, ProductCategoryService productCategoryService, ProductService productService, ProductUnitService productUnitService, PurchaseOrderMapper purchaseOrderMapper) {
+    public SaleService(
+            SaleOrderMapper saleOrderMapper,
+            SaleOrderItemMapper saleOrderItemMapper,
+            SaleSettlementMapper saleSettlementMapper,
+            InventoryTransactionMapper inventoryTransactionMapper,
+            OrderNumberService orderNumberService,
+            WarehouseService warehouseService,
+            InventoryService inventoryService,
+            ProductCategoryService productCategoryService,
+            ProductService productService,
+            ProductUnitService productUnitService,
+            PurchaseOrderMapper purchaseOrderMapper
+    ) {
         this.saleOrderMapper = saleOrderMapper;
         this.saleOrderItemMapper = saleOrderItemMapper;
         this.saleSettlementMapper = saleSettlementMapper;
         this.inventoryTransactionMapper = inventoryTransactionMapper;
+        this.orderNumberService = orderNumberService;
         this.warehouseService = warehouseService;
         this.inventoryService = inventoryService;
         this.productCategoryService = productCategoryService;
@@ -143,6 +157,7 @@ public class SaleService {
         order.setTotalAmount(totalAmount);
         order.setSoldAt(request.soldAt());
         order.setRemark(appendOriginalAmountRemark(request.remark(), originalTotalAmount, totalAmount));
+        order.setOrderNo(orderNumberService.next(BusinessType.SALE, order.getSoldAt()));
         saleOrderMapper.insert(order);
 
         for (SaleOrderItem item : items) {
@@ -239,7 +254,7 @@ public class SaleService {
         BigDecimal unsettledAmount = order.getTotalAmount().subtract(settledAmount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
         String settlementStatus = settlementStatus(settledAmount, order.getTotalAmount());
         return new SaleResponse(
-                order.getId(), order.getWarehouse().getId(), order.getWarehouse().getName(),
+                order.getId(), order.getOrderNo(), order.getWarehouse().getId(), order.getWarehouse().getName(),
                 order.getBuyerType(), order.getBuyerName(), order.getBuyerContactName(), order.getBuyerPhone(),
                 order.getBuyerProvince(), order.getBuyerCity(), order.getBuyerCounty(), order.getBuyerAddressDetail(), addressDisplay(order.getBuyerProvince(), order.getBuyerCity(), order.getBuyerCounty(), order.getBuyerAddressDetail()),
                 order.getTotalAmount(), settledAmount, unsettledAmount,

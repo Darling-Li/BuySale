@@ -1,10 +1,8 @@
 # 数据库说明
 
-后端启用了 Flyway，启动时会自动执行：
+后端启动时由 Flyway 顺序执行 backend/src/main/resources/db/migration 中尚未应用的迁移。
 
-```text
-backend/src/main/resources/db/migration/V1__init_schema.sql
-```
+采购单号以 BY 开头，销售单号以 XS 开头，后接首次保存时的业务日期（yyyyMMdd）和四位流水号。按类型、日期分别从 0001 递增至 9999，跨仓库共用，修改单据时保留原单号。
 
 核心库存规则：
 

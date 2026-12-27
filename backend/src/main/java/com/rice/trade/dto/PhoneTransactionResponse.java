@@ -7,6 +7,7 @@ public record PhoneTransactionResponse(
         String businessType,
         String businessTypeLabel,
         Long businessId,
+        String orderNo,
         LocalDateTime transactionDate,
         String productType,
         String productTypeLabel,

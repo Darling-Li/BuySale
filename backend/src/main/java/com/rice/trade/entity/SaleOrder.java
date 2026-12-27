@@ -8,6 +8,7 @@ import java.util.List;
 public class SaleOrder {
 
     private Long id;
+    private String orderNo;
     private Warehouse warehouse;
     private String buyerType;
     private String buyerName;
@@ -30,6 +31,14 @@ public class SaleOrder {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public String getOrderNo() {
+        return orderNo;
+    }
+
+    public void setOrderNo(String orderNo) {
+        this.orderNo = orderNo;
     }
 
     public Warehouse getWarehouse() {

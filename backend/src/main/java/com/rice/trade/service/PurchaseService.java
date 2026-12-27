@@ -38,6 +38,7 @@ public class PurchaseService {
     private final PurchaseOrderMapper purchaseOrderMapper;
     private final PurchaseOrderItemMapper purchaseOrderItemMapper;
     private final InventoryTransactionMapper inventoryTransactionMapper;
+    private final OrderNumberService orderNumberService;
     private final WarehouseService warehouseService;
     private final InventoryService inventoryService;
     private final ProductCategoryService productCategoryService;
@@ -50,6 +51,7 @@ public class PurchaseService {
             PurchaseOrderMapper purchaseOrderMapper,
             PurchaseOrderItemMapper purchaseOrderItemMapper,
             InventoryTransactionMapper inventoryTransactionMapper,
+            OrderNumberService orderNumberService,
             WarehouseService warehouseService,
             InventoryService inventoryService,
             ProductCategoryService productCategoryService,
@@ -61,6 +63,7 @@ public class PurchaseService {
         this.purchaseOrderMapper = purchaseOrderMapper;
         this.purchaseOrderItemMapper = purchaseOrderItemMapper;
         this.inventoryTransactionMapper = inventoryTransactionMapper;
+        this.orderNumberService = orderNumberService;
         this.warehouseService = warehouseService;
         this.inventoryService = inventoryService;
         this.productCategoryService = productCategoryService;
@@ -141,6 +144,7 @@ public class PurchaseService {
         order.setTotalAmount(totalAmount);
         order.setPurchasedAt(request.purchasedAt());
         order.setRemark(appendOriginalAmountRemark(request.remark(), originalTotalAmount, totalAmount));
+        order.setOrderNo(orderNumberService.next(BusinessType.PURCHASE, order.getPurchasedAt()));
         purchaseOrderMapper.insert(order);
 
         for (PurchaseOrderItem item : items) {
@@ -209,7 +213,7 @@ public class PurchaseService {
     public PurchaseResponse toResponse(PurchaseOrder order) {
         BigDecimal offsetAmount = offsetAmount(order.getId());
         return new PurchaseResponse(
-                order.getId(), order.getWarehouse().getId(), order.getWarehouse().getName(),
+                order.getId(), order.getOrderNo(), order.getWarehouse().getId(), order.getWarehouse().getName(),
                 order.getCounterpartyName(), order.getCounterpartyPhone(), order.getCounterpartyProvince(), order.getCounterpartyCity(),
                 order.getCounterpartyCounty(), order.getCounterpartyAddressDetail(), addressDisplay(order.getCounterpartyProvince(), order.getCounterpartyCity(), order.getCounterpartyCounty(), order.getCounterpartyAddressDetail()),
                 order.getTotalAmount(), offsetAmount, order.getTotalAmount().subtract(offsetAmount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP),
@@ -289,7 +293,7 @@ public class PurchaseService {
             settlement.setAmount(amount);
             settlement.setChannel("PURCHASE_OFFSET");
             settlement.setSettledAt(LocalDateTime.of(purchase.getPurchasedAt(), LocalTime.now()));
-            settlement.setRemark("采购单 " + purchase.getId() + " 抵扣");
+            settlement.setRemark("采购单 " + purchase.getOrderNo() + " 抵扣");
             saleSettlementMapper.insert(settlement);
             remaining = remaining.subtract(amount);
             if (remaining.compareTo(BigDecimal.ZERO) == 0) break;
