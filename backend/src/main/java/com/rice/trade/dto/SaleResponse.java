@@ -7,9 +7,6 @@ import java.util.List;
 
 public record SaleResponse(
         Long id,
-        String productType,
-        String productTypeLabel,
-        String productName,
         Long warehouseId,
         String warehouseName,
         String buyerType,
@@ -21,12 +18,6 @@ public record SaleResponse(
         String buyerCounty,
         String buyerAddressDetail,
         String buyerAddressDisplay,
-        BigDecimal quantity,
-        String unitName,
-        BigDecimal unitToJin,
-        BigDecimal unitPrice,
-        BigDecimal weightJin,
-        BigDecimal pricePerJin,
         BigDecimal totalAmount,
         BigDecimal settledAmount,
         BigDecimal unsettledAmount,

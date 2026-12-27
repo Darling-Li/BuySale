@@ -60,12 +60,12 @@
         ) as incoming
         on duplicate key update
             average_cost_per_jin = round(
-                ((quantity_jin * average_cost_per_jin)
+                ((inventory_items.quantity_jin * inventory_items.average_cost_per_jin)
                 + (incoming.quantity_jin * incoming.average_cost_per_jin))
-                / (quantity_jin + incoming.quantity_jin),
+                / (inventory_items.quantity_jin + incoming.quantity_jin),
                 4
             ),
-            quantity_jin = quantity_jin + incoming.quantity_jin,
+            quantity_jin = inventory_items.quantity_jin + incoming.quantity_jin,
             updated_at = now()
     </insert>
 

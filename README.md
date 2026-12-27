@@ -10,7 +10,6 @@
 
 ```text
 backend/      Spring Boot API
-frontend/     Vue 3 管理台
 database/     数据库辅助说明
 ```
 
@@ -68,8 +67,10 @@ mvn spring-boot:run
 
 ## 启动前端
 
+Vue 3 管理台位于独立仓库 [BuySale-web](https://github.com/Darling-Li/BuySale-web)。
+
 ```bash
-cd frontend
+cd BuySale-web
 npm install
 npm run dev
 ```
@@ -127,27 +128,6 @@ mvn spring-boot:run
 
 `APP_ACCESS_ALLOWED_CIDRS` 用于限制来源 IP 段，`APP_ACCESS_ALLOWED_REGIONS` 用于限制地区。地区判断依赖阿里云 CDN/WAF/负载均衡等可信代理写入的请求头，因此需要同时把 `APP_ACCESS_TRUSTED_PROXY_CIDRS` 配成这些代理的内网或出口 IP 段，并在云侧安全组中禁止用户绕过代理直连后端。
 
-### 前后端报文加密
-
-后端和前端使用同一个共享密钥派生 AES-GCM 密钥，当前默认关闭；只有显式开启时才会加密请求和响应。生产环境如需启用，必须替换默认密钥：
-
-```bash
-APP_CRYPTO_ENABLED=true \
-APP_CRYPTO_SHARED_KEY='replace-with-a-long-random-secret' \
-APP_CRYPTO_REQUIRE_ENCRYPTED_REQUESTS=true \
-mvn spring-boot:run
-```
-
-前端生产构建时也要显式开启，并使用同一个密钥：
-
-```bash
-VITE_CRYPTO_ENABLED=true
-VITE_CRYPTO_SHARED_KEY=replace-with-a-long-random-secret
-VITE_CONSOLE_GUARD=true
-```
-
-前端会加密 `POST/PUT/PATCH` 请求体，后端会加密 JSON 响应。这个机制不能替代 HTTPS，生产环境仍必须使用 HTTPS，并定期更换共享密钥。
-
 ### 管理员设备限制
 
 如果只允许指定电脑登录管理员账号，可以开启管理员设备码校验。先在这台电脑上约定一个足够长的设备码，然后生成 SHA-256：
@@ -167,9 +147,11 @@ APP_ADMIN_DEVICE_TOKEN_HASHES=上一步输出的64位哈希
 
 ### 控制台防护
 
-生产构建默认会阻断常见右键、快捷键和已打开调试窗口的场景。浏览器控制台无法从技术上被前端代码绝对禁止，因此敏感数据和权限判断不能依赖控制台防护，必须依赖后端鉴权、IP/地区限制和报文加密。
+生产构建默认会阻断常见右键、快捷键和已打开调试窗口的场景。敏感数据和权限由后端鉴权、IP/地区访问限制及 HTTPS 传输保护。
 
 ## 核心接口
+
+JSON 请求体使用 `Content-Type: application/json`，JSON 响应包含 `code`、`data` 和 `msg` 字段。
 
 - `POST /api/auth/login` 登录并创建 Redis 会话
 - `POST /api/auth/logout` 删除当前会话

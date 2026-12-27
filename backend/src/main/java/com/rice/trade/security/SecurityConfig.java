@@ -3,7 +3,6 @@ package com.rice.trade.security;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rice.trade.config.AccessControlProperties;
 import com.rice.trade.config.AdminDeviceProperties;
-import com.rice.trade.config.ApiCryptoProperties;
 import com.rice.trade.config.DdosProtectionProperties;
 import com.rice.trade.config.LocationProperties;
 import com.rice.trade.config.TokenSessionProperties;
@@ -32,7 +31,6 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 @EnableConfigurationProperties({
         AccessControlProperties.class,
         AdminDeviceProperties.class,
-        ApiCryptoProperties.class,
         DdosProtectionProperties.class,
         LocationProperties.class,
         TokenSessionProperties.class
@@ -45,7 +43,6 @@ public class SecurityConfig {
             AuditLogMapper auditLogMapper,
             ObjectMapper objectMapper,
             AccessControlProperties accessControlProperties,
-            ApiCryptoProperties apiCryptoProperties,
             DdosProtectionProperties ddosProtectionProperties,
             TokenSessionProperties tokenSessionProperties,
             TokenSessionService tokenSessionService,
@@ -86,7 +83,7 @@ public class SecurityConfig {
                 )
                 .addFilterBefore(new DdosProtectionFilter(objectMapper, ddosProtectionProperties, redisTemplate), AuthorizationFilter.class)
                 .addFilterBefore(new ClientAccessFilter(objectMapper, accessControlProperties), AuthorizationFilter.class)
-                .addFilterBefore(new ApiCryptoFilter(objectMapper, apiCryptoProperties), AuthorizationFilter.class)
+                .addFilterBefore(new ApiRequestLogFilter(objectMapper), AuthorizationFilter.class)
                 .addFilterBefore(new TokenSessionFilter(tokenSessionProperties, tokenSessionService, userDetailsService), BasicAuthenticationFilter.class)
                 .addFilterAfter(new AdminDeviceFilter(objectMapper, adminDeviceVerifier), TokenSessionFilter.class)
                 .addFilterAfter(new AdminOperationLogFilter(auditLogMapper, objectMapper), AuthorizationFilter.class)

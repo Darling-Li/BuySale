@@ -20,17 +20,14 @@ public record CreateSaleItemRequest(
         @DecimalMin(value = "0.01", message = "数量必须大于0")
         BigDecimal quantity,
 
-        @NotBlank(message = "单位不能为空")
         @Size(max = 20, message = "单位不能超过20个字符")
         String unitName,
 
-        @NotNull(message = "单位换算不能为空")
         @DecimalMin(value = "0.0001", message = "单位换算必须大于0")
         BigDecimal unitToJin,
 
         BigDecimal unitPrice,
 
-        @NotNull(message = "重量不能为空")
         @DecimalMin(value = "0.01", message = "重量必须大于0")
         BigDecimal weightJin,
 

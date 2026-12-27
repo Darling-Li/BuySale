@@ -209,10 +209,9 @@ public class PurchaseService {
     public PurchaseResponse toResponse(PurchaseOrder order) {
         BigDecimal offsetAmount = offsetAmount(order.getId());
         return new PurchaseResponse(
-                order.getId(), null, null, null, order.getWarehouse().getId(), order.getWarehouse().getName(),
+                order.getId(), order.getWarehouse().getId(), order.getWarehouse().getName(),
                 order.getCounterpartyName(), order.getCounterpartyPhone(), order.getCounterpartyProvince(), order.getCounterpartyCity(),
                 order.getCounterpartyCounty(), order.getCounterpartyAddressDetail(), addressDisplay(order.getCounterpartyProvince(), order.getCounterpartyCity(), order.getCounterpartyCounty(), order.getCounterpartyAddressDetail()),
-                null, null, null, null, null, null,
                 order.getTotalAmount(), offsetAmount, order.getTotalAmount().subtract(offsetAmount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP),
                 items(order).stream().map(this::toItemResponse).toList(), order.getPurchasedAt(), order.getRemark(), order.getCreatedAt()
         );

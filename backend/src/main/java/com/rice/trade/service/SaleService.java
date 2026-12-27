@@ -239,10 +239,10 @@ public class SaleService {
         BigDecimal unsettledAmount = order.getTotalAmount().subtract(settledAmount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
         String settlementStatus = settlementStatus(settledAmount, order.getTotalAmount());
         return new SaleResponse(
-                order.getId(), null, null, null, order.getWarehouse().getId(), order.getWarehouse().getName(),
+                order.getId(), order.getWarehouse().getId(), order.getWarehouse().getName(),
                 order.getBuyerType(), order.getBuyerName(), order.getBuyerContactName(), order.getBuyerPhone(),
                 order.getBuyerProvince(), order.getBuyerCity(), order.getBuyerCounty(), order.getBuyerAddressDetail(), addressDisplay(order.getBuyerProvince(), order.getBuyerCity(), order.getBuyerCounty(), order.getBuyerAddressDetail()),
-                null, null, null, null, null, null, order.getTotalAmount(), settledAmount, unsettledAmount,
+                order.getTotalAmount(), settledAmount, unsettledAmount,
                 settlementStatus, settlementStatusLabel(settlementStatus), settlementChannels(settlements), settlements,
                 items(order).stream().map(this::toItemResponse).toList(), order.getSoldAt(), order.getRemark(), order.getCreatedAt()
         );
@@ -251,8 +251,12 @@ public class SaleService {
     private SaleItemBuild toItem(CreateSaleItemRequest request, Warehouse warehouse) {
         String productType = productCategoryService.requireEnabledCode(request.productType());
         if ("OTHER".equals(productType)) return toOtherItem(request);
+        if (request.unitName() == null || request.unitName().isBlank()) throw new BusinessException("单位不能为空");
+        if (request.unitToJin() == null) throw new BusinessException("单位换算不能为空");
+        if (request.weightJin() == null) throw new BusinessException("重量不能为空");
         ProductUnit unit = productUnitService.requireEnabledUnit(request.unitName());
         UnitConversion conversion = UnitConversion.from(request.quantity(), unit.getName(), unit.getUnitToJin(), request.unitPrice(), request.weightJin(), request.pricePerJin());
+        if (conversion.weightJin().signum() <= 0) throw new BusinessException("折合重量至少为0.01斤");
         if (request.inventoryItemId() == null) throw new BusinessException("库存来源不能为空");
         InventoryItem inventoryItem = inventoryService.requireItem(request.inventoryItemId());
         if (!warehouse.getId().equals(inventoryItem.getWarehouse().getId())) throw new BusinessException("所有货品必须来自所选出库仓库");
@@ -275,29 +279,19 @@ public class SaleService {
     }
 
     private SaleItemBuild toOtherItem(CreateSaleItemRequest request) {
-        ProductUnit unit = productUnitService.requireEnabledUnit(request.unitName());
-        BigDecimal quantity = requirePositive(request.quantity(), "数量不能为空且必须大于0").setScale(2, RoundingMode.HALF_UP);
-        BigDecimal unitToJin = unit.getUnitToJin().setScale(4, RoundingMode.HALF_UP);
-        BigDecimal unitPrice = request.unitPrice();
-        if (unitPrice == null || unitPrice.compareTo(BigDecimal.ZERO) >= 0) throw new BusinessException("其他类扣减项目的单位价格必须小于0");
-        BigDecimal calculatedAmount = quantity.multiply(unitPrice).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal requestedAmount = request.totalAmount().setScale(2, RoundingMode.HALF_UP);
-        if (requestedAmount.compareTo(BigDecimal.ZERO) >= 0) throw new BusinessException("其他类扣减项目的金额必须小于0");
         String productName = normalizeName(request.productName());
         if (productName.isBlank()) throw new BusinessException("请选择其他类货品");
         productService.requireEnabledProduct("OTHER", productName);
+        BigDecimal quantity = requirePositive(request.quantity(), "数量不能为空且必须大于0").setScale(2, RoundingMode.HALF_UP);
+        BigDecimal amount = request.totalAmount().setScale(2, RoundingMode.HALF_UP);
+        if (amount.signum() >= 0) throw new BusinessException("其他类扣减项目的金额必须小于0");
 
         SaleOrderItem item = new SaleOrderItem();
         item.setProductType("OTHER");
         item.setProductName(productName);
         item.setQuantity(quantity);
-        item.setUnitName(unit.getName());
-        item.setUnitToJin(unitToJin);
-        item.setUnitPrice(unitPrice.setScale(4, RoundingMode.HALF_UP));
-        item.setWeightJin(quantity.multiply(unitToJin).setScale(2, RoundingMode.HALF_UP));
-        item.setPricePerJin(requestedAmount.divide(item.getWeightJin(), 4, RoundingMode.HALF_UP));
-        item.setTotalAmount(requestedAmount);
-        return new SaleItemBuild(item, calculatedAmount);
+        item.setTotalAmount(amount);
+        return new SaleItemBuild(item, amount);
     }
 
     private SaleItemResponse toItemResponse(SaleOrderItem item) {

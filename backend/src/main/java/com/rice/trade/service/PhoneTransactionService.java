@@ -98,6 +98,11 @@ public class PhoneTransactionService {
 
     private PhoneTransactionResponse toSaleResponse(SaleOrder order) {
         List<SaleOrderItem> items = saleItems(order.getItems());
+        boolean deductionsOnly = !items.isEmpty() && items.stream().allMatch(item -> "OTHER".equals(item.getProductType()));
+        BigDecimal weight = deductionsOnly ? null : totalWeight(items);
+        BigDecimal quantity = deductionsOnly
+                ? items.stream().map(SaleOrderItem::getQuantity).reduce(BigDecimal.ZERO, BigDecimal::add)
+                : weight;
         BigDecimal settledAmount = saleSettlementMapper.sumAmountBySaleOrderId(order.getId());
         settledAmount = settledAmount == null ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP) : settledAmount.setScale(2, RoundingMode.HALF_UP);
         BigDecimal unsettledAmount = order.getTotalAmount().subtract(settledAmount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
@@ -119,11 +124,11 @@ public class PhoneTransactionService {
                         order.getBuyerCounty(),
                         order.getBuyerAddressDetail()
                 ),
-                totalWeight(items),
-                "斤",
-                BigDecimal.ONE,
+                quantity,
+                deductionsOnly ? null : "斤",
+                deductionsOnly ? null : BigDecimal.ONE,
                 null,
-                totalWeight(items),
+                weight,
                 null,
                 order.getTotalAmount(),
                 settledAmount,
@@ -192,6 +197,9 @@ public class PhoneTransactionService {
     }
 
     private BigDecimal totalWeight(List<? extends Object> items) {
-        return items.stream().map(item -> item instanceof PurchaseOrderItem purchase ? purchase.getWeightJin() : ((SaleOrderItem) item).getWeightJin()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return items.stream()
+                .map(item -> item instanceof PurchaseOrderItem purchase ? purchase.getWeightJin() : ((SaleOrderItem) item).getWeightJin())
+                .filter(weight -> weight != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

@@ -8,8 +8,6 @@ import java.util.List;
 public class SaleOrder {
 
     private Long id;
-    private String productType;
-    private String productName;
     private Warehouse warehouse;
     private String buyerType;
     private String buyerName;
@@ -19,12 +17,6 @@ public class SaleOrder {
     private String buyerCity;
     private String buyerCounty;
     private String buyerAddressDetail;
-    private BigDecimal quantity;
-    private String unitName;
-    private BigDecimal unitToJin;
-    private BigDecimal unitPrice;
-    private BigDecimal weightJin;
-    private BigDecimal pricePerJin;
     private BigDecimal totalAmount;
     private LocalDate soldAt;
     private String remark;
@@ -38,22 +30,6 @@ public class SaleOrder {
 
     public void setId(Long id) {
         this.id = id;
-    }
-
-    public String getProductType() {
-        return productType;
-    }
-
-    public void setProductType(String productType) {
-        this.productType = productType;
-    }
-
-    public String getProductName() {
-        return productName;
-    }
-
-    public void setProductName(String productName) {
-        this.productName = productName;
     }
 
     public Warehouse getWarehouse() {
@@ -126,54 +102,6 @@ public class SaleOrder {
 
     public void setBuyerAddressDetail(String buyerAddressDetail) {
         this.buyerAddressDetail = buyerAddressDetail;
-    }
-
-    public BigDecimal getQuantity() {
-        return quantity;
-    }
-
-    public void setQuantity(BigDecimal quantity) {
-        this.quantity = quantity;
-    }
-
-    public String getUnitName() {
-        return unitName;
-    }
-
-    public void setUnitName(String unitName) {
-        this.unitName = unitName;
-    }
-
-    public BigDecimal getUnitToJin() {
-        return unitToJin;
-    }
-
-    public void setUnitToJin(BigDecimal unitToJin) {
-        this.unitToJin = unitToJin;
-    }
-
-    public BigDecimal getUnitPrice() {
-        return unitPrice;
-    }
-
-    public void setUnitPrice(BigDecimal unitPrice) {
-        this.unitPrice = unitPrice;
-    }
-
-    public BigDecimal getWeightJin() {
-        return weightJin;
-    }
-
-    public void setWeightJin(BigDecimal weightJin) {
-        this.weightJin = weightJin;
-    }
-
-    public BigDecimal getPricePerJin() {
-        return pricePerJin;
-    }
-
-    public void setPricePerJin(BigDecimal pricePerJin) {
-        this.pricePerJin = pricePerJin;
     }
 
     public BigDecimal getTotalAmount() {

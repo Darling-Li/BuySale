@@ -7,9 +7,6 @@ import java.util.List;
 
 public record PurchaseResponse(
         Long id,
-        String productType,
-        String productTypeLabel,
-        String productName,
         Long warehouseId,
         String warehouseName,
         String counterpartyName,
@@ -19,12 +16,6 @@ public record PurchaseResponse(
         String counterpartyCounty,
         String counterpartyAddressDetail,
         String counterpartyAddressDisplay,
-        BigDecimal quantity,
-        String unitName,
-        BigDecimal unitToJin,
-        BigDecimal unitPrice,
-        BigDecimal weightJin,
-        BigDecimal pricePerJin,
         BigDecimal totalAmount,
         BigDecimal offsetAmount,
         BigDecimal cashPayableAmount,
